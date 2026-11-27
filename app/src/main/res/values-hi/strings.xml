@@ -1,0 +1,443 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">व्यापारबुक</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">होम</string>
+    <string name="nav_members">मेम्बर्स</string>
+    <string name="nav_collect">फीस लें</string>
+    <string name="nav_payments">पेमेंट्स</string>
+    <string name="nav_more">अधिक</string>
+
+    <!-- Common Actions -->
+    <string name="action_save">सेव करें</string>
+    <string name="action_cancel">रद्द करें</string>
+    <string name="action_delete">हटाएं</string>
+    <string name="action_archive">आर्काइव करें</string>
+    <string name="action_restore">वापस लाएं</string>
+    <string name="action_edit">बदलें</string>
+    <string name="action_add">जोड़ें</string>
+    <string name="action_done">हो गया</string>
+    <string name="action_next">आगे</string>
+    <string name="action_skip">छोड़ें</string>
+    <string name="action_back">पीछे</string>
+    <string name="action_open">खोलें</string>
+    <string name="action_share">शेयर करें</string>
+    <string name="action_print">प्रिंट करें</string>
+    <string name="action_close">बंद करें</string>
+    <string name="action_confirm">पक्का करें</string>
+    <string name="action_yes">हाँ</string>
+    <string name="action_no">नहीं</string>
+    <string name="action_undo">वापस लें</string>
+    <string name="action_search">खोजें</string>
+    <string name="action_clear">साफ़ करें</string>
+    <string name="action_reset">डिफ़ॉल्ट करें</string>
+    <string name="action_enable">चालू करें</string>
+
+    <!-- Setup Wizard -->
+    <string name="wizard_welcome_title">व्यापारबुक में आपका स्वागत है</string>
+    <string name="wizard_welcome_subtitle">आपके बिज़नेस का आसान और ऑफलाइन हिसाब-किताब</string>
+    <string name="wizard_step_label">स्टेप %1$d / %2$d</string>
+    <string name="wizard_step1_title">भाषा और बिज़नेस की जानकारी</string>
+    <string name="wizard_step2_title">UPI और पेमेंट QR</string>
+    <string name="wizard_step3_title">फीस प्लान</string>
+    <string name="wizard_step4_title">रिमाइंडर और सुरक्षा</string>
+    <string name="wizard_choose_language">ऐप की भाषा चुनें</string>
+    <string name="wizard_gym_name_hint">आपके बिज़नेस का नाम</string>
+    <string name="wizard_gym_address_hint">बिज़नेस का पता (वैकल्पिक)</string>
+    <string name="wizard_gym_phone_hint">फ़ोन नंबर (वैकल्पिक)</string>
+    <string name="wizard_upload_logo">बिज़नेस का लोगो चुनें</string>
+    <string name="wizard_accent_color">मुख्य रंग चुनें</string>
+    <string name="wizard_upi_hint">UPI ID (जैसे, business@upi)</string>
+    <string name="wizard_upload_qr">UPI QR फ़ोटो चुनें</string>
+    <string name="wizard_upi_helper">ग्राहक या छात्र सीधे आपके UPI खाते में भुगतान कर सकें</string>
+    <string name="wizard_plans_helper">डिफ़ॉल्ट प्लान देखें या बदलें। आप सेटिंग्स में कभी भी बदल सकते हैं।</string>
+    <string name="wizard_notif_prompt_title">रिमाइंडर नोटिफिकेशन चालू करें</string>
+    <string name="wizard_notif_prompt_desc">सुबह ड्यू और ओवरड्यू खातों की जानकारी समय पर पाएं</string>
+    <string name="wizard_pin_optional">वैकल्पिक 4-अंकों का ऐप लॉक PIN</string>
+    <string name="wizard_sample_data_question">क्या सैंपल डेटा देखना चाहते हैं?</string>
+    <string name="wizard_sample_data_desc">8 डेमो रिकॉर्ड और पेमेंट जुड़ेंगे (एक टैप में हटा सकते हैं)</string>
+    <string name="wizard_finish">व्यापारबुक शुरू करें</string>
+
+    <!-- Member Statuses -->
+    <string name="status_all">सभी</string>
+    <string name="status_active">सक्रिय</string>
+    <string name="status_due_soon">ड्यू होने वाला</string>
+    <string name="status_overdue">ओवरड्यू</string>
+    <string name="status_frozen">फ्रीज़</string>
+    <string name="status_inactive">निष्क्रिय</string>
+
+    <!-- Members -->
+    <string name="members_title">मेम्बर्स</string>
+    <string name="members_add">नया मेम्बर</string>
+    <string name="members_edit">मेम्बर बदलें</string>
+    <string name="members_archived">आर्काइव मेम्बर्स</string>
+    <string name="members_search_hint">नाम, फ़ोन या GB ID से खोजें</string>
+    <string name="members_empty_title">अभी कोई मेम्बर नहीं है</string>
+    <string name="members_empty_desc">अपना पहला जिम मेम्बर जोड़ें या सैंपल डेटा देखें</string>
+    <string name="members_load_sample">सैंपल मेम्बर्स लोड करें</string>
+    <string name="members_remove_sample">सैंपल डेटा हटाएं</string>
+    <string name="member_days_joined">%1$d दिन जुड़े हुए</string>
+    <string name="member_joined_on">जुड़े: %1$s</string>
+    <string name="member_next_due">अगली तारीख: %1$s</string>
+    <string name="member_balance_due">बकाया: %1$s</string>
+    <string name="member_paid_up">फीस जमा</string>
+    <string name="member_name_label">पूरा नाम *</string>
+    <string name="member_phone_label">मोबाइल नंबर</string>
+    <string name="member_plan_label">प्लान चुनें</string>
+    <string name="member_fee_label">प्लान फीस (₹)</string>
+    <string name="member_join_date_label">जुड़ने की तारीख</string>
+    <string name="member_notes_label">नोट्स (वैकल्पिक)</string>
+    <string name="member_address_label">पता (वैकल्पिक)</string>
+    <string name="member_emergency_label">इमरजेंसी नंबर (वैकल्पिक)</string>
+    <string name="member_dob_label">जन्मदिन (वैकल्पिक)</string>
+    <string name="member_gender_label">लिंग</string>
+    <string name="member_archived_msg">%1$s को आर्काइव किया गया</string>
+    <string name="member_restored_msg">%1$s को वापस लाया गया</string>
+    <string name="member_no_phone">फ़ोन नंबर सेव नहीं है</string>
+    <string name="member_detail_title">मेम्बर प्रोफ़ाइल</string>
+    <string name="member_payment_history">पेमेंट का इतिहास</string>
+    <string name="member_reminder_history">रिमाइंडर का इतिहास</string>
+    <string name="member_last_reminded">आखिरी रिमाइंडर: %1$s</string>
+
+    <!-- Sort Options -->
+    <string name="sort_by">क्रम से देखें</string>
+    <string name="sort_name">नाम (A–Z)</string>
+    <string name="sort_join_date">जुड़ने की तारीख</string>
+    <string name="sort_due_date">ड्यू तारीख</string>
+    <string name="sort_balance">बकाया राशि</string>
+
+    <!-- Plans -->
+    <string name="plans_title">मेंबरशिप प्लान</string>
+    <string name="plans_add">नया प्लान</string>
+    <string name="plans_edit">प्लान बदलें</string>
+    <string name="plan_name_label">प्लान का नाम *</string>
+    <string name="plan_duration_label">अवधि</string>
+    <string name="plan_unit_months">महीने</string>
+    <string name="plan_unit_days">दिन</string>
+    <string name="plan_price_label">प्लान कीमत (₹) *</string>
+    <string name="plan_admission_label">एडमिशन फीस (₹, वैकल्पिक)</string>
+
+    <!-- Collect Fee & Receipts -->
+    <string name="collect_title">फीस जमा करें</string>
+    <string name="collect_select_member">मेम्बर चुनें</string>
+    <string name="collect_amount_label">प्राप्त राशि (₹)</string>
+    <string name="collect_discount_label">छूट (डिस्काउंट)</string>
+    <string name="collect_admission_label">एडमिशन फीस (₹)</string>
+    <string name="collect_mode_label">पेमेंट का तरीका</string>
+    <string name="collect_note_label">नोट (वैकल्पिक)</string>
+    <string name="collect_mode_upi">UPI</string>
+    <string name="collect_mode_cash">नकद (Cash)</string>
+    <string name="collect_mode_card">कार्ड</string>
+    <string name="collect_mode_other">अन्य</string>
+    <string name="collect_qr_title">UPI से स्कैन करके पेमेंट लें</string>
+    <string name="collect_qr_missing">सेटिंग्स &gt; पेमेंट्स में अपनी UPI ID या QR फ़ोटो जोड़ें</string>
+    <string name="collect_btn_received">पेमेंट मिल गई</string>
+    <string name="collect_confirm_title">पेमेंट पक्का करें</string>
+    <string name="collect_confirm_msg">चेक करो, पेमेंट आपके अकाउंट में आ गई?\n\nनाम: %1$s\nराशि: %2$s (%3$s)</string>
+    <string name="collect_duplicate_warning">ध्यान दें: %1$s की फीस %2$s तक पहले से जमा है। अभी लेने पर अगली तारीख आगे बढ़ जाएगी।</string>
+    <string name="collect_partial_info">आंशिक पेमेंट: अभी %1$s बकाया रहेगा।</string>
+    <string name="collect_success_title">पेमेंट सेव हो गई!</string>
+    <string name="collect_view_receipt">रसीद देखें और शेयर करें</string>
+    <string name="receipt_title">फीस रसीद</string>
+    <string name="receipt_no_label">रसीद नंबर</string>
+    <string name="receipt_share_whatsapp">WhatsApp पर भेजें</string>
+    <string name="receipt_share_pdf">PDF शेयर करें</string>
+    <string name="receipt_print">रसीद प्रिंट करें</string>
+    <string name="payments_title">पेमेंट्स और लेजर</string>
+    <string name="payments_adjustment">सुधार / रिफंड जोड़ें</string>
+    <string name="payments_reason_required">सुधार या रिफंड के लिए कारण लिखना ज़रूरी है</string>
+
+    <!-- Dashboard -->
+    <string name="dash_today_collection">आज की वसूली</string>
+    <string name="dash_month_collection">इस महीने की कमाई</string>
+    <string name="dash_pending_dues">कुल बकाया</string>
+    <string name="dash_due_today">आज ड्यू</string>
+    <string name="dash_overdue">ओवरड्यू</string>
+    <string name="dash_expiring_7d">7 दिन में खत्म</string>
+    <string name="dash_new_joins">इस महीने जुड़े</string>
+    <string name="dash_active_members">सक्रिय मेम्बर्स</string>
+    <string name="dash_chart_title">6 महीने की कमाई</string>
+    <string name="dash_hide_amounts">रकम छुपाएं</string>
+    <string name="dash_show_amounts">रकम दिखाएं</string>
+    <string name="dash_due_list_btn">बकाया लिस्ट देखें और याद दिलाएं</string>
+    <string name="dash_profit_card">महीने का मुनाफा</string>
+    <string name="dash_today_attendance">आज की हाज़िरी</string>
+    <string name="dash_backup_warning">7 दिन से बैकअप नहीं हुआ। अभी बैकअप लेने के लिए टैप करें।</string>
+    <string name="dash_notif_banner">फीस रिमाइंडर बंद हैं। सेटिंग्स में नोटिफिकेशन चालू करें।</string>
+
+    <!-- Due List & Remind -->
+    <string name="due_list_title">बकाया लिस्ट</string>
+    <string name="remind_btn">याद दिलाएं / फीस मांगें</string>
+    <string name="remind_all_overdue">सभी ओवरड्यू को याद दिलाएं</string>
+    <string name="remind_sheet_title">फीस रिमाइंडर भेजें</string>
+    <string name="remind_whatsapp">WhatsApp से भेजें</string>
+    <string name="remind_sms">SMS से भेजें</string>
+    <string name="remind_tone_polite">विनम्र</string>
+    <string name="remind_tone_due">ड्यू तारीख</string>
+    <string name="remind_tone_overdue">ओवरड्यू</string>
+    <string name="remind_already_today">आज पहले ही रिमाइंडर भेजा गया (%1$s)। चाहें तो फिर भेज सकते हैं।</string>
+    <string name="remind_confirm_sent_title">मैसेज भेज दिया?</string>
+    <string name="remind_confirm_sent_desc">क्या इसे %1$s के रिमाइंडर इतिहास में सेव करें?</string>
+    <string name="remind_whatsapp_missing">इस फ़ोन में WhatsApp इंस्टॉल नहीं है। क्या SMS से भेजें?</string>
+    <string name="remind_queue_title">ओवरड्यू रिमाइंडर कतार</string>
+    <string name="remind_queue_progress">%1$d / %2$d</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_due_name">फीस ड्यू अलर्ट</string>
+    <string name="notif_channel_overdue_name">ओवरड्यू अलर्ट</string>
+    <string name="notif_channel_birthday_name">जन्मदिन की बधाई</string>
+    <string name="notif_channel_backup_name">बैकअप रिमाइंडर</string>
+    <string name="notif_dialog_title">फीस के रिमाइंडर के लिए नोटिफिकेशन चालू करें</string>
+    <string name="notif_dialog_desc">ड्यू या ओवरड्यू पेमेंट और बैकअप की याद दिलाने के लिए अनुमति दें।</string>
+    <string name="notif_test_btn">टेस्ट नोटिफिकेशन भेजें</string>
+    <string name="notif_due_title">फीस ड्यू: %1$s</string>
+    <string name="notif_due_body">%1$s की फीस ड्यू है - %2$s</string>
+    <string name="notif_overdue_title">फीस ओवरड्यू: %1$s</string>
+    <string name="notif_overdue_body">%1$s की फीस %2$d दिन से ओवरड्यू है</string>
+    <string name="notif_summary_title">व्यापारबुक दैनिक सारांश</string>
+    <string name="notif_summary_body">आज %1$d खातों का पेमेंट ड्यू है, %2$d ओवरड्यू हैं</string>
+    <string name="notif_backup_title">व्यापारबुक डेटा का बैकअप लें</string>
+    <string name="notif_backup_body">डेटा इस फ़ोन और क्लाउड दोनों में सुरक्षित रहता है। बैकअप के लिए टैप करें।</string>
+    <string name="notif_birthday_title">आज जन्मदिन है</string>
+    <string name="notif_birthday_body">आज %1$s का जन्मदिन है! WhatsApp पर बधाई भेजें।</string>
+
+    <!-- Settings & Feature Toggles -->
+    <string name="more_title">अधिक और मॉड्यूल</string>
+    <string name="settings_title">सेटिंग्स</string>
+    <string name="settings_search_hint">सेटिंग्स खोजें…</string>
+    <string name="settings_sec_profile">बिज़नेस प्रोफ़ाइल</string>
+    <string name="settings_sec_appearance">दिखावट और भाषा</string>
+    <string name="settings_sec_features">फ़ीचर्स (वैकल्पिक मॉड्यूल)</string>
+    <string name="settings_sec_plans">मेंबरशिप प्लान</string>
+    <string name="settings_sec_payments">पेमेंट्स और रसीद</string>
+    <string name="settings_sec_reminders">रिमाइंडर और नोटिफिकेशन</string>
+    <string name="settings_sec_templates">मैसेज टेम्पलेट</string>
+    <string name="settings_sec_security">सुरक्षा और स्टाफ़ मोड</string>
+    <string name="settings_sec_data">बैकअप, रिस्टोर और CSV</string>
+    <string name="settings_sec_help">मदद और जानकारी</string>
+    <string name="feature_enabled_snackbar">%1$s चालू हो गया। अधिक (More) मेनू में देखें।</string>
+
+    <!-- Optional Modules Names -->
+    <string name="mod_attendance">हाज़िरी (Attendance)</string>
+    <string name="mod_freeze">फ्रीज़ / पॉज़</string>
+    <string name="mod_renewal">रिन्यूअल और प्लान बदलें</string>
+    <string name="mod_expenses">खर्च और मुनाफ़ा</string>
+    <string name="mod_trainers">ट्रेनर्स</string>
+    <string name="mod_batches">बैच / समय</string>
+    <string name="mod_enquiries">इंक्वायरी / लीड्स</string>
+    <string name="mod_measurements">बॉडी मेज़रमेंट</string>
+    <string name="mod_birthdays">जन्मदिन और ब्रॉडकास्ट</string>
+    <string name="mod_products">प्रोडक्ट्स / सप्लीमेंट्स</string>
+    <string name="mod_extras">अतिरिक्त शुल्क (Extras)</string>
+    <string name="mod_referral">रेफरल ट्रैकिंग</string>
+    <string name="mod_late_fee">लेट फीस</string>
+
+    <!-- Security & Backup -->
+    <string name="lock_enter_pin">4-अंकों का PIN डालें</string>
+    <string name="lock_use_biometric">फिंगरप्रिंट से खोलें</string>
+    <string name="lock_staff_badge">स्टाफ़ मोड</string>
+    <string name="lock_exit_staff">ओनर मोड में जाएं</string>
+    <string name="backup_warning_local">डेटा सिर्फ इसी फ़ोन में है। फ़ोन खो जाए तो बैकअप से ही वापस आएगा।</string>
+    <string name="backup_now">अभी बैकअप लें</string>
+    <string name="backup_restore">बैकअप रिस्टोर करें</string>
+    <string name="backup_password_label">बैकअप को पासवर्ड से सुरक्षित करें (AES)</string>
+    <string name="backup_password_warning">चेतावनी: पासवर्ड भूलने पर डेटा वापस नहीं मिल सकता।</string>
+
+    <!-- Reports & Help -->
+    <string name="reports_title">रिपोर्ट्स और स्टेटमेंट</string>
+    <string name="help_title">मदद और गाइड</string>
+
+    <!-- Cloud Auth & Login (Phase 10) -->
+    <string name="auth_tagline">आपके बिज़नेस का आसान ऑफलाइन लेजर और क्लाउड सिंक</string>
+    <string name="auth_sign_in_google">Google से साइन इन करें</string>
+    <string name="auth_checking_account">आपका अकाउंट चेक हो रहा है…</string>
+    <string name="auth_sign_out">साइन आउट करें</string>
+    <string name="auth_retry">फिर से कोशिश करें</string>
+    <string name="auth_no_public_signup_note">रजिस्टर्ड बिज़नेस ओनर, स्टाफ़ या नए ट्रायल अकाउंट लॉगिन कर सकते हैं।</string>
+    <string name="auth_logged_in_as">लॉगिन ईमेल: %1$s</string>
+
+    <!-- Access Request Screen -->
+    <string name="access_not_activated_title">आपका अकाउंट अभी एक्टिवेट नहीं है</string>
+    <string name="access_not_activated_desc">आपका ईमेल अभी किसी एक्टिव बिज़नेस से जुड़ा नहीं है। नीचे जानकारी भरें या WhatsApp पर मैसेज भेजें।</string>
+    <string name="access_status_pending">रिक्वेस्ट भेज दी गई है। मंज़ूरी का इंतज़ार है।</string>
+    <string name="access_status_rejected">आपकी पिछली रिक्वेस्ट अस्वीकार कर दी गई</string>
+    <string name="access_rejection_reason">कारण: %1$s</string>
+    <string name="access_field_name">आपका पूरा नाम *</string>
+    <string name="access_field_gym_name">बिज़नेस का नाम *</string>
+    <string name="access_field_phone">WhatsApp / फ़ोन नंबर *</string>
+    <string name="access_field_city">शहर *</string>
+    <string name="access_field_referral">रेफरल कोड (वैकल्पिक)</string>
+    <string name="access_btn_request">एक्सेस की रिक्वेस्ट भेजें</string>
+    <string name="access_btn_update">रिक्वेस्ट अपडेट करें</string>
+    <string name="access_btn_whatsapp">WhatsApp से रिक्वेस्ट भेजें</string>
+    <string name="access_request_saved">रिक्वेस्ट सेव हो गई! जल्द ही आपका बिज़नेस चालू किया जाएगा।</string>
+    <string name="access_refresh_status">स्टेटस चेक करें</string>
+    <string name="access_support_not_configured">सपोर्ट WhatsApp नंबर अभी सेट नहीं है। कृपया ऊपर वाला फ़ॉर्म सबमिट करें।</string>
+
+    <!-- License, Grace Period & Business Switching -->
+    <string name="license_grace_banner">सब्सक्रिप्शन खत्म हो गया — %1$d दिन का ग्रेस बाकी है। लॉक से बचने के लिए रिन्यू करें।</string>
+    <string name="license_suspended_title">बिज़नेस अकाउंट सस्पेंड है</string>
+    <string name="license_suspended_desc">%1$s का एक्सेस अभी बंद है। दोबारा चालू करने के लिए WhatsApp सपोर्ट पर बात करें।</string>
+    <string name="license_expired_title">सब्सक्रिप्शन खत्म हो गया</string>
+    <string name="license_expired_desc">%1$s का व्यापारबुक प्लान खत्म हो गया है। ऐप जारी रखने के लिए प्लान रिन्यू करें।</string>
+    <string name="license_offline_title">इंटरनेट से जांच ज़रूरी है</string>
+    <string name="license_offline_desc">कृपया सब्सक्रिप्शन जांचने के लिए इंटरनेट चालू करें (ऑफलाइन सीमा 7 दिन है)।</string>
+    <string name="license_contact_support">WhatsApp पर सपोर्ट से बात करें</string>
+    <string name="license_export_backup">बैकअप एक्सपोर्ट करें</string>
+    <string name="license_check_again">फिर से जांचें</string>
+    <string name="attach_local_title">मौजूदा लोकल डेटा जोड़ें?</string>
+    <string name="attach_local_desc">इस फ़ोन में पहले से लोकल बिज़नेस डेटा मौजूद है। क्या इसे %1$s से जोड़ें?</string>
+    <string name="attach_local_confirm">हाँ, डेटा जोड़ें</string>
+    <string name="attach_local_start_fresh">बैकअप लें और नया शुरू करें</string>
+    <string name="switch_gym_title">अलग बिज़नेस अकाउंट</string>
+    <string name="switch_gym_desc">इस फ़ोन में किसी दूसरे बिज़नेस का लोकल डेटा सेव है। %1$s पर जाने से पहले बैकअप ज़रूर सेव कर लें।</string>
+    <string name="switch_gym_reset">डेटा साफ़ करें और इस बिज़नेस पर जाएं</string>
+
+    <!-- Super Admin Panel -->
+    <string name="admin_title">सुपर एडमिन पैनल</string>
+    <string name="admin_total_gyms">कुल जिम</string>
+    <string name="admin_active_gyms">सक्रिय</string>
+    <string name="admin_suspended_gyms">सस्पेंडेड</string>
+    <string name="admin_expiring_7d">7 दिन में खत्म</string>
+    <string name="admin_pending_requests">पेंडिंग रिक्वेस्ट</string>
+    <string name="admin_search_hint">जिम, ईमेल या कोड खोजें…</string>
+    <string name="admin_add_gym">नया जिम जोड़ें</string>
+    <string name="admin_edit_gym">जिम बदलें</string>
+    <string name="admin_gym_name">जिम का नाम *</string>
+    <string name="admin_owner_email">ओनर का Google ईमेल *</string>
+    <string name="admin_staff_emails">स्टाफ़ ईमेल (कॉमा से अलग)</string>
+    <string name="admin_plan_label">सब्सक्रिप्शन प्लान</string>
+    <string name="admin_paid_until">वैलिड तारीख</string>
+    <string name="admin_extend_1m">+1 महीना</string>
+    <string name="admin_extend_3m">+3 महीने</string>
+    <string name="admin_extend_1y">+1 साल</string>
+    <string name="admin_pick_date">तारीख चुनें</string>
+    <string name="admin_suspend_gym">जिम सस्पेंड करें</string>
+    <string name="admin_activate_gym">जिम चालू करें</string>
+    <string name="admin_confirm_status_title">स्टेटस बदलना पक्का करें</string>
+    <string name="admin_confirm_suspend_desc">क्या आप %1$s को सस्पेंड करना चाहते हैं? चालू होने तक ओनर और स्टाफ़ ऐप नहीं खोल पाएंगे।</string>
+    <string name="admin_confirm_activate_desc">क्या %1$s को फिर से चालू करें?</string>
+    <string name="admin_support_config">सपोर्ट WhatsApp सेटिंग</string>
+    <string name="admin_support_phone_hint">कंट्री कोड के साथ WhatsApp नंबर (जैसे 9198XXXXXXXX)</string>
+    <string name="admin_notes">आंतरिक नोट्स</string>
+    <string name="admin_referral_code">जिम रेफरल कोड</string>
+    <string name="admin_referred_by">रेफरल मिला (कोड / जिम ID)</string>
+    <string name="admin_no_gyms">अभी कोई जिम नहीं जुड़ा है। नया जिम जोड़ने के लिए + बटन दबाएं।</string>
+
+    <!-- Settings Account Section -->
+    <string name="settings_sec_account">अकाउंट और सब्सक्रिप्शन</string>
+    <string name="settings_account_subtitle">Google अकाउंट, रोल, वैलिडिटी और साइन आउट</string>
+    <string name="account_role_owner">ओनर</string>
+    <string name="account_role_staff">स्टाफ़</string>
+    <string name="account_logout_note">साइन आउट करने पर आपके फ़ोन का लोकल बिज़नेस डेटा सुरक्षित रहता है।</string>
+
+    <!-- Phase 12A: Super Admin Requests & Summary Filters -->
+    <string name="admin_tab_gyms">जिम</string>
+    <string name="admin_tab_requests">रिक्वेस्ट</string>
+    <string name="admin_tab_requests_count">रिक्वेस्ट (%1$d)</string>
+    <string name="admin_filter_label">फ़िल्टर: %1$s</string>
+    <string name="admin_filter_all">सभी जिम</string>
+    <string name="admin_filter_active">सक्रिय</string>
+    <string name="admin_filter_suspended">सस्पेंडेड</string>
+    <string name="admin_filter_expiring_7d">7 दिन में खत्म</string>
+    <string name="admin_req_filter_pending">पेंडिंग</string>
+    <string name="admin_req_filter_approved">मंज़ूर</string>
+    <string name="admin_req_filter_rejected">अस्वीकार</string>
+    <string name="admin_req_call">कॉल करें</string>
+    <string name="admin_req_whatsapp">WhatsApp</string>
+    <string name="admin_req_referral_label">रेफरल कोड: %1$s</string>
+    <string name="admin_req_referred_by_gym">रेफर करने वाला जिम: %1$s</string>
+    <string name="admin_req_code_not_found">कोड नहीं मिला</string>
+    <string name="admin_req_requested_at">रिक्वेस्ट समय: %1$s</string>
+    <string name="admin_req_approved_gym">जिम ID: %1$s</string>
+    <string name="admin_req_approve">मंज़ूर करें</string>
+    <string name="admin_req_reject">अस्वीकार करें</string>
+    <string name="admin_req_reopen">फिर से खोलें</string>
+    <string name="admin_req_empty">अभी कोई %1$s रिक्वेस्ट नहीं है।</string>
+    <string name="admin_approve_title">मंज़ूर करें और जिम बनाएं</string>
+    <string name="admin_trial_days_label">ट्रायल दिन</string>
+    <string name="admin_create_gym_btn">जिम बनाएं</string>
+    <string name="admin_approve_success_title">जिम चालू हो गया!</string>
+    <string name="admin_approve_success_desc">%1$s अब चालू हो गया है। क्या %2$s को WhatsApp पर जानकारी भेजें?</string>
+    <string name="admin_approve_send_whatsapp">WhatsApp मैसेज भेजें</string>
+    <string name="admin_reject_title">रिक्वेस्ट अस्वीकार करें</string>
+    <string name="admin_reject_desc">%1$s (%2$s) की रिक्वेस्ट अस्वीकार करें?</string>
+    <string name="admin_reject_reason_hint">अस्वीकार करने का कारण (वैकल्पिक)</string>
+    <string name="admin_reject_confirm">अस्वीकार करें</string>
+    <string name="admin_req_rejected_msg">रिक्वेस्ट अस्वीकार कर दी गई</string>
+    <string name="admin_req_reopened_msg">रिक्वेस्ट फिर से पेंडिंग कर दी गई</string>
+    <string name="admin_whatsapp_missing">इस फ़ोन पर WhatsApp नहीं खुल सका।</string>
+    <string name="admin_call_missing">इस फ़ोन पर डायलर नहीं खुल सका।</string>
+
+    <!-- Phase 11 Cloud Sync & Multi-Business Phase 1 -->
+    <string name="auth_choose_business_title">आपका बिज़नेस क्या है?</string>
+    <string name="auth_free_trial_note">नए बिज़नेस के लिए फ्री ट्रायल उपलब्ध है। आपका डेटा क्लाउड पर सुरक्षित सिंक होता है।</string>
+    <string name="sync_status_synced">सिंक है</string>
+    <string name="sync_status_syncing">सिंक हो रहा है</string>
+    <string name="sync_status_offline">ऑफ़लाइन</string>
+    <string name="sync_status_failed">विफल</string>
+    <string name="sync_status_paused">रुका हुआ</string>
+    <string name="sync_status_pending">बाकी</string>
+    <string name="sync_details_title">क्लाउड सिंक विवरण</string>
+    <string name="sync_problems_title">सिंक समस्याएं</string>
+    <string name="sync_last_synced">आखिरी सिंक</string>
+    <string name="sync_never">कभी नहीं</string>
+    <string name="sync_pending_changes">बाकी बदलाव</string>
+    <string name="sync_failed_changes">असफल बदलाव</string>
+    <string name="sync_retry_failed">फिर कोशिश करें</string>
+    <string name="sync_now_btn">अभी सिंक करें</string>
+    <string name="sync_cloud_card_title">क्लाउड सिंक और बैकअप</string>
+    <string name="sync_photos_label">फ़ोटो क्लाउड पर सिंक करें</string>
+    <string name="sync_photos_desc">सभी फ़ोन पर छोटी कम्प्रेस्ड फ़ोटो (~25 KB) सिंक करें</string>
+    <string name="sync_redownload_btn">क्लाउड से फिर डाउनलोड करें</string>
+    <string name="sync_redownload_confirm">क्या क्लाउड से ताज़ा डेटा दोबारा डाउनलोड करें और लोकल डेटा के साथ मिलाएं?</string>
+    <string name="sync_cloud_usage_btn">क्लाउड उपयोग देखें</string>
+    <string name="sync_upload_prompt_title">मौजूदा डेटा क्लाउड पर भेजें?</string>
+    <string name="sync_upload_prompt_desc">पहले फ़ोन में सेफ़्टी बैकअप बनेगा और फिर आपका डेटा सुरक्षित क्लाउड पर अपलोड होगा।</string>
+    <string name="sync_upload_now_btn">अभी अपलोड करें</string>
+    <string name="sync_upload_later_btn">बाद में</string>
+    <string name="sync_restoring_title">क्लाउड से डेटा वापस आ रहा है</string>
+    <string name="sync_restoring_desc">कृपया प्रतीक्षा करें, आपका बिज़नेस डेटा डाउनलोड हो रहा है…</string>
+    <string name="sync_delete_cloud_btn">मेरा क्लाउड डेटा हटाएं</string>
+    <string name="sync_delete_cloud_desc">क्लाउड डेटा हमेशा के लिए हटाता है; इस फ़ोन का डेटा सुरक्षित रहेगा।</string>
+    <string name="quick_start_title">त्वरित शुरुआत (Quick start)</string>
+    <string name="quick_start_completed">पूर्ण</string>
+    <string name="profile_business_type_label">बिज़नेस का प्रकार</string>
+    <string name="profile_change_business_type_note">बिज़नेस का प्रकार बदलना हो तो सपोर्ट से बात करें</string>
+    <string name="settings_per_device_note">केवल इसी फ़ोन के लिए: यह सेटिंग दूसरे फ़ोन पर सिंक नहीं होती।</string>
+    <string name="admin_auto_approve_label">नए साइनअप ऑटो-अप्रूव करें (फ्री ट्रायल)</string>
+    <string name="admin_business_type_label">बिज़नेस का प्रकार</string>
+
+    <!-- Box Design System & Layout Preference -->
+    <string name="action_continue">आगे बढ़ें</string>
+    <string name="auth_choose_business_hint">अपना समर्पित कार्यक्षेत्र खोलने के लिए व्यवसाय का प्रकार चुनें।</string>
+    <string name="home_quick_actions">त्वरित कार्य</string>
+    <string name="home_overview_stats">व्यवसाय सारांश</string>
+    <string name="dash_collect_fee_sub">फीस लें और रसीद भेजें</string>
+    <string name="dash_add_member_sub">नया प्रोफ़ाइल और प्लान</string>
+    <string name="dash_due_list_sub">बकाया और रिमाइंडर</string>
+    <string name="dash_payments_sub">लेन-देन और सुधार</string>
+    <string name="shop_out_of_stock">स्टॉक खत्म</string>
+
+    <!-- In-App Update Notice & About -->
+    <string name="settings_sec_about">ऐप के बारे में</string>
+    <string name="settings_about_subtitle">वर्ज़न %1$s • अपडेट जांचें</string>
+    <string name="about_version_label">वर्ज़न</string>
+    <string name="about_version_code_label">वर्ज़न कोड</string>
+    <string name="about_check_updates_btn">अपडेट जांचें</string>
+    <string name="about_checking_updates">जांच हो रही है…</string>
+    <string name="update_up_to_date">आप लेटेस्ट वर्ज़न इस्तेमाल कर रहे हैं</string>
+    <string name="update_available_status">नया वर्ज़न %1$s उपलब्ध है</string>
+    <string name="update_check_offline">अभी इंटरनेट या सर्वर से कनेक्ट नहीं हो सका। कृपया थोड़ी देर बाद फिर कोशिश करें।</string>
+    <string name="update_available_title">नया वर्ज़न आया है</string>
+    <string name="update_force_title">अपडेट ज़रूरी है</string>
+    <string name="update_force_desc">ऐप जारी रखने के लिए नया वर्ज़न (%1$s) अपडेट करना ज़रूरी है।</string>
+    <string name="update_version_badge">वर्ज़न %1$s</string>
+    <string name="update_changelog_heading">क्या नया है</string>
+    <string name="update_backup_reminder">अपडेट से पहले बैकअप ले लें</string>
+    <string name="update_open_backup_btn">बैकअप</string>
+    <string name="update_btn_now">अपडेट करें</string>
+    <string name="update_btn_later">बाद में</string>
+    <string name="update_browser_missing">अपडेट लिंक खोलने के लिए कोई ब्राउज़र ऐप नहीं मिला।</string>
+</resources>

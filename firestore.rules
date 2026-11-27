@@ -1,0 +1,1182 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- CORE HELPERS (MINIMAL LOOKUPS) ---
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null &&
+             request.auth.token.email is string &&
+             request.auth.token.email_verified == true;
+    }
+
+    function userEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isValidId(id) {
+      return id is string &&
+             id.size() >= 1 &&
+             id.size() <= 128 &&
+             id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+             email.size() >= 5 &&
+             email.size() <= 160 &&
+             email == email.lower() &&
+             email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isValidCode(code) {
+      return code is string &&
+             code.size() >= 3 &&
+             code.size() <= 32 &&
+             code.matches('^[A-Z0-9_\\-]+$');
+    }
+
+    function isValidBusinessType(t) {
+      return t in ['gym', 'tuition', 'pharmacy', 'grocery', 'electronics'];
+    }
+
+    function hasValidQueryLimit() {
+      return request.query.limit != null && request.query.limit <= 500;
+    }
+
+    // Single lookup helpers — avoid calling exists() + get() on the same path
+    function getGymUser() {
+      return get(/databases/$(database)/documents/gymUsers/$(userEmail()));
+    }
+
+    function getGym(gymId) {
+      return get(/databases/$(database)/documents/gyms/$(gymId));
+    }
+
+    function hasGymUser() {
+      return exists(/databases/$(database)/documents/gymUsers/$(userEmail()));
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/superAdmins/$(userEmail()));
+    }
+
+    function isAutoApproveEnabled() {
+      let cfg = get(/databases/$(database)/documents/config/app);
+      return cfg == null ||
+             !('autoApprove' in cfg.data) ||
+             cfg.data.autoApprove == true;
+    }
+
+    function isActiveGymData(g) {
+      return g.status in ['active', 'trial'] &&
+             g.paidUntil is timestamp &&
+             request.time < g.paidUntil + duration.value(5, 'd');
+    }
+
+    function isGymMemberOnly(gymId) {
+      let u = getGymUser();
+      return u != null &&
+             u.data.gymId == gymId &&
+             u.data.role in ['owner', 'staff'];
+    }
+
+    // Single get(gymUsers) check against already-fetched gyms/{gymId} resource.data (for gym update)
+    function isGymOwnerActiveExisting(gymId, gymData) {
+      let u = getGymUser();
+      return u != null &&
+             u.data.gymId == gymId &&
+             u.data.role == 'owner' &&
+             isActiveGymData(gymData);
+    }
+
+    // Combined tenant + role + 5-day grace check: exactly 1 get(gymUsers) + 1 get(gyms) = 2 lookups
+    function hasActiveGymRole(gymId, requireOwner) {
+      let u = getGymUser();
+      let g = getGym(gymId);
+      return isSignedIn() &&
+             isValidId(gymId) &&
+             u != null &&
+             u.data.gymId == gymId &&
+             (u.data.role == 'owner' || (!requireOwner && u.data.role == 'staff')) &&
+             g != null &&
+             isActiveGymData(g.data);
+    }
+
+    // Combined check for staff-writable mutable collections: staff cannot set deleted == true (2 lookups total)
+    function canWriteStaffMutable(gymId, data) {
+      let u = getGymUser();
+      let g = getGym(gymId);
+      return isSignedIn() &&
+             isValidId(gymId) &&
+             u != null &&
+             u.data.gymId == gymId &&
+             (u.data.role == 'owner' || (u.data.role == 'staff' && data.deleted == false)) &&
+             g != null &&
+             isActiveGymData(g.data);
+    }
+
+    // --- COMMON FIELD VALIDATORS ---
+
+    function isMoneyPaise(v) {
+      return v is int && v >= 0 && v <= 100000000000;
+    }
+
+    function isSignedMoneyPaise(v) {
+      return v is int && v >= -100000000000 && v <= 100000000000;
+    }
+
+    function isRupeeNumber(v) {
+      return v is number && v >= 0 && v <= 1000000000;
+    }
+
+    function isSignedRupeeNumber(v) {
+      return v is number && v >= -1000000000 && v <= 1000000000;
+    }
+
+    function isBoundedQty(v) {
+      return v is number && v >= -1000000 && v <= 10000000;
+    }
+
+    function isEpochMillis(v) {
+      return v is int && v >= 0 && v <= 9999999999999;
+    }
+
+    function isOptStr(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptId(data, key) {
+      return !(key in data) || isValidId(data[key]);
+    }
+
+    function hasSubDocBase(data, maxFields) {
+      return data.size() <= maxFields &&
+             data.deleted is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time &&
+             isOptStr(data, 'updatedBy', 160);
+    }
+
+    // --- TOP-LEVEL SCHEMA VALIDATORS ---
+
+    function isValidGymUser(data) {
+      return data.keys().hasAll(['gymId', 'role', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['gymId', 'role', 'createdAt', 'updatedAt']) &&
+             isValidId(data.gymId) &&
+             data.role in ['owner', 'staff'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidGym(data) {
+      return data.keys().hasAll(['name', 'ownerEmail', 'staffEmails', 'status', 'paidUntil', 'plan', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'name', 'ownerEmail', 'staffEmails', 'status', 'paidUntil', 'plan',
+               'createdAt', 'updatedAt', 'brandColor', 'referralCode', 'referredBy',
+               'logoBase64', 'notes', 'businessType', 'address', 'phone',
+               'gstNumber', 'drugLicenceNo', 'gstEnabled'
+             ]) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             isValidEmail(data.ownerEmail) &&
+             data.staffEmails is list && data.staffEmails.size() <= 20 &&
+             (data.staffEmails.size() == 0 || isValidEmail(data.staffEmails[0])) &&
+             data.status in ['active', 'trial', 'suspended'] &&
+             data.paidUntil is timestamp &&
+             data.plan is string && data.plan.size() >= 1 && data.plan.size() <= 40 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time &&
+             isOptStr(data, 'brandColor', 20) &&
+             isOptStr(data, 'referralCode', 32) &&
+             isOptStr(data, 'referredBy', 128) &&
+             isOptStr(data, 'logoBase64', 140000) &&
+             isOptStr(data, 'notes', 1000) &&
+             (!('businessType' in data) || (data.businessType is string && isValidBusinessType(data.businessType))) &&
+             isOptStr(data, 'address', 300) &&
+             isOptStr(data, 'phone', 24) &&
+             isOptStr(data, 'gstNumber', 32) &&
+             isOptStr(data, 'drugLicenceNo', 64) &&
+             (!('gstEnabled' in data) || data.gstEnabled is bool);
+    }
+
+    function isValidReferralCodeDoc(data) {
+      return data.keys().hasAll(['gymId', 'gymName', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['gymId', 'gymName', 'createdAt', 'updatedAt']) &&
+             isValidId(data.gymId) &&
+             data.gymName is string && data.gymName.size() >= 1 && data.gymName.size() <= 100 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAccessRequest(data) {
+      return data.keys().hasAll(['uid', 'name', 'gymName', 'phone', 'city', 'email', 'status', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'uid', 'name', 'gymName', 'phone', 'city', 'email', 'businessType',
+               'referralCode', 'status', 'rejectionReason', 'approvedAt', 'rejectedAt',
+               'gymId', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.uid) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.gymName is string && data.gymName.size() >= 1 && data.gymName.size() <= 120 &&
+             data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 24 &&
+             data.city is string && data.city.size() >= 1 && data.city.size() <= 80 &&
+             isValidEmail(data.email) &&
+             data.status in ['pending', 'approved', 'rejected'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time &&
+             (!('businessType' in data) || (data.businessType is string && isValidBusinessType(data.businessType))) &&
+             isOptStr(data, 'referralCode', 32) &&
+             isOptStr(data, 'rejectionReason', 300) &&
+             (!('approvedAt' in data) || (data.approvedAt is timestamp && data.approvedAt <= request.time)) &&
+             (!('rejectedAt' in data) || (data.rejectedAt is timestamp && data.rejectedAt <= request.time)) &&
+             (!('gymId' in data) || data.gymId == '' || isValidId(data.gymId));
+    }
+
+    function isValidAppConfig(data) {
+      return data.keys().hasAll(['updatedAt']) &&
+             data.keys().hasOnly([
+               'downloadUrl', 'supportWhatsApp', 'autoApprove', 'trialDays', 'rewardMonths',
+               'latestVersionCode', 'minVersionCode', 'latestVersionName',
+               'changelog_en', 'changelog_hi', 'updateUrl', 'updatedAt'
+             ]) &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time &&
+             isOptStr(data, 'downloadUrl', 500) &&
+             isOptStr(data, 'supportWhatsApp', 24) &&
+             (!('autoApprove' in data) || data.autoApprove is bool) &&
+             (!('trialDays' in data) || (data.trialDays is int && data.trialDays >= 0 && data.trialDays <= 365)) &&
+             (!('rewardMonths' in data) || (data.rewardMonths is int && data.rewardMonths >= 0 && data.rewardMonths <= 36)) &&
+             (!('latestVersionCode' in data) || (data.latestVersionCode is int && data.latestVersionCode >= 1)) &&
+             (!('minVersionCode' in data) || (data.minVersionCode is int && data.minVersionCode >= 1)) &&
+             isOptStr(data, 'latestVersionName', 40) &&
+             isOptStr(data, 'changelog_en', 1000) &&
+             isOptStr(data, 'changelog_hi', 1000) &&
+             isOptStr(data, 'updateUrl', 500);
+    }
+
+    // --- PER-COLLECTION SUBDOCUMENT VALIDATORS ---
+
+    function isValidSettingsDoc(data) {
+      return data.keys().hasAll(['updatedAt']) &&
+             data.keys().hasOnly([
+               'setupCompleted', 'accentKey', 'businessType', 'profileJson',
+               'paymentJson', 'featuresJson', 'moduleConfigJson', 'templatesJson',
+               'updatedBy', 'updatedAt'
+             ]) &&
+             data.size() <= 12 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time &&
+             (!('setupCompleted' in data) || data.setupCompleted is bool) &&
+             isOptStr(data, 'accentKey', 32) &&
+             isOptStr(data, 'businessType', 32) &&
+             isOptStr(data, 'profileJson', 10000) &&
+             isOptStr(data, 'paymentJson', 10000) &&
+             isOptStr(data, 'featuresJson', 10000) &&
+             isOptStr(data, 'moduleConfigJson', 10000) &&
+             isOptStr(data, 'templatesJson', 30000) &&
+             isOptStr(data, 'updatedBy', 160);
+    }
+
+    function isValidPaymentDoc(data) {
+      return hasSubDocBase(data, 24) &&
+             data.keys().hasAll(['memberId', 'amount', 'receiptNo', 'type', 'deleted', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'memberId', 'memberNameSnapshot', 'memberCodeSnapshot', 'planNameSnapshot',
+               'amount', 'discount', 'admissionFee', 'lateFeePaid', 'extrasPaid', 'gstAmount',
+               'mode', 'receiptNo', 'note', 'type', 'date', 'balanceAfterPayment',
+               'nextDueDateAfterPayment', 'isSample', 'deleted', 'updatedBy', 'createdAt', 'updatedAt'
+             ]) &&
+             data.deleted == false &&
+             isValidId(data.memberId) &&
+             data.type in ['payment', 'adjustment', 'refund'] &&
+             isSignedMoneyPaise(data.amount) &&
+             (data.amount >= 0 || data.type in ['adjustment', 'refund']) &&
+             (!('discount' in data) || isMoneyPaise(data.discount)) &&
+             (!('admissionFee' in data) || isMoneyPaise(data.admissionFee)) &&
+             (!('lateFeePaid' in data) || isMoneyPaise(data.lateFeePaid)) &&
+             (!('extrasPaid' in data) || isMoneyPaise(data.extrasPaid)) &&
+             (!('gstAmount' in data) || isMoneyPaise(data.gstAmount)) &&
+             (!('balanceAfterPayment' in data) || isMoneyPaise(data.balanceAfterPayment)) &&
+             data.receiptNo is string && data.receiptNo.size() >= 1 && data.receiptNo.size() <= 64 &&
+             isOptStr(data, 'memberNameSnapshot', 120) &&
+             isOptStr(data, 'memberCodeSnapshot', 40) &&
+             isOptStr(data, 'planNameSnapshot', 100) &&
+             isOptStr(data, 'mode', 40) &&
+             isOptStr(data, 'note', 500) &&
+             (!('date' in data) || isEpochMillis(data.date)) &&
+             (!('nextDueDateAfterPayment' in data) || isEpochMillis(data.nextDueDateAfterPayment)) &&
+             (!('isSample' in data) || data.isSample is bool);
+    }
+
+    function isValidPlanDoc(data) {
+      return hasSubDocBase(data, 12) &&
+             data.keys().hasAll(['name', 'durationValue', 'durationUnit', 'price', 'deleted', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'name', 'durationValue', 'durationUnit', 'price', 'admissionFee',
+               'isDefault', 'isSample', 'deleted', 'updatedBy', 'createdAt', 'updatedAt'
+             ]) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.durationValue is int && data.durationValue >= 1 && data.durationValue <= 3650 &&
+             data.durationUnit in ['days', 'months', 'years'] &&
+             isRupeeNumber(data.price) &&
+             (!('admissionFee' in data) || isRupeeNumber(data.admissionFee)) &&
+             (!('isDefault' in data) || data.isDefault is bool) &&
+             (!('isSample' in data) || data.isSample is bool);
+    }
+
+    function isValidMemberDoc(data) {
+      return hasSubDocBase(data, 35) &&
+             data.keys().hasAll(['memberCode', 'name', 'joinDate', 'nextDueDate', 'status', 'deleted', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'memberCode', 'name', 'phone', 'dob', 'gender', 'emergencyContact', 'address',
+               'joinDate', 'planId', 'planNameSnapshot', 'customFee', 'nextDueDate',
+               'billingAnchorDay', 'partialPaidForCurrentCycle', 'admissionFeePending',
+               'referralDiscountPending', 'trainerId', 'batchId', 'referredBy',
+               'photoThumbnailBase64', 'status', 'manualInactive', 'frozenFrom', 'frozenTo',
+               'archivedAt', 'notes', 'isSample', 'deleted', 'updatedBy', 'createdAt', 'updatedAt'
+             ]) &&
+             data.memberCode is string && data.memberCode.size() >= 1 && data.memberCode.size() <= 40 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.status in ['ACTIVE', 'DUE_SOON', 'OVERDUE', 'FROZEN', 'INACTIVE'] &&
+             isEpochMillis(data.joinDate) &&
+             isEpochMillis(data.nextDueDate) &&
+             isOptStr(data, 'phone', 24) &&
+             (!('dob' in data) || isEpochMillis(data.dob)) &&
+             isOptStr(data, 'gender', 24) &&
+             isOptStr(data, 'emergencyContact', 120) &&
+             isOptStr(data, 'address', 300) &&
+             isOptId(data, 'planId') &&
+             isOptStr(data, 'planNameSnapshot', 100) &&
+             (!('customFee' in data) || isRupeeNumber(data.customFee)) &&
+             (!('billingAnchorDay' in data) || (data.billingAnchorDay is int && data.billingAnchorDay >= 1 && data.billingAnchorDay <= 31)) &&
+             (!('partialPaidForCurrentCycle' in data) || isRupeeNumber(data.partialPaidForCurrentCycle)) &&
+             (!('admissionFeePending' in data) || isRupeeNumber(data.admissionFeePending)) &&
+             (!('referralDiscountPending' in data) || isRupeeNumber(data.referralDiscountPending)) &&
+             isOptId(data, 'trainerId') &&
+             isOptId(data, 'batchId') &&
+             isOptStr(data, 'referredBy', 128) &&
+             isOptStr(data, 'photoThumbnailBase64', 60000) &&
+             (!('manualInactive' in data) || data.manualInactive is bool) &&
+             (!('frozenFrom' in data) || isEpochMillis(data.frozenFrom)) &&
+             (!('frozenTo' in data) || isEpochMillis(data.frozenTo)) &&
+             (!('archivedAt' in data) || isEpochMillis(data.archivedAt)) &&
+             isOptStr(data, 'notes', 1000) &&
+             (!('isSample' in data) || data.isSample is bool);
+    }
+
+    function isValidAttendanceDoc(data) {
+      return hasSubDocBase(data, 12) &&
+             data.keys().hasAll(['memberId', 'dateDayMillis', 'checkedInAt', 'deleted', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'memberId', 'memberNameSnapshot', 'memberCodeSnapshot',
+               'dateDayMillis', 'checkedInAt', 'method',
+               'deleted', 'updatedBy', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.memberId) &&
+             isEpochMillis(data.dateDayMillis) &&
+             isEpochMillis(data.checkedInAt) &&
+             isOptStr(data, 'memberNameSnapshot', 120) &&
+             isOptStr(data, 'memberCodeSnapshot', 40) &&
+             isOptStr(data, 'method', 32);
+    }
+
+    function isValidExpenseDoc(data) {
+      return hasSubDocBase(data, 10) &&
+             data.keys().hasAll(['category', 'amount', 'date', 'deleted', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['category', 'amount', 'date', 'note', 'deleted', 'updatedBy', 'createdAt', 'updatedAt']) &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 64 &&
+             isRupeeNumber(data.amount) &&
+             isEpochMillis(data.date) &&
+             isOptStr(data, 'note', 500);
+    }
+
+    function isValidTrainerDoc(data) {
+      return hasSubDocBase(data, 10) &&
+             data.keys().hasAll(['name', 'deleted', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['name', 'phone', 'speciality', 'joiningDate', 'deleted', 'updatedBy', 'createdAt', 'updatedAt']) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             isOptStr(data, 'phone', 24) &&
+             isOptStr(data, 'speciality', 120) &&
+             (!('joiningDate' in data) || isEpochMillis(data.joiningDate));
+    }
+
+    function isValidBatchDoc(data) {
+      return hasSubDocBase(data, 8) &&
+             data.keys().hasAll(['name', 'deleted', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['name', 'timingLabel', 'deleted', 'updatedBy', 'createdAt', 'updatedAt']) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             isOptStr(data, 'timingLabel', 80);
+    }
+
+    function isValidEnquiryDoc(data) {
+      return hasSubDocBase(data, 12) &&
+             data.keys().hasAll(['name', 'status', 'deleted', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'name', 'phone', 'interest', 'source', 'followUpDate',
+               'status', 'note', 'deleted', 'updatedBy', 'createdAt', 'updatedAt'
+             ]) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.status in ['NEW', 'FOLLOW_UP', 'JOINED', 'LOST'] &&
+             isOptStr(data, 'phone', 24) &&
+             isOptStr(data, 'interest', 120) &&
+             isOptStr(data, 'source', 64) &&
+             (!('followUpDate' in data) || isEpochMillis(data.followUpDate)) &&
+             isOptStr(data, 'note', 500);
+    }
+
+    function isValidMeasurementDoc(data) {
+      return hasSubDocBase(data, 14) &&
+             data.keys().hasAll(['memberId', 'date', 'deleted', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'memberId', 'date', 'weightKg', 'heightCm', 'chestIn', 'waistIn', 'armsIn',
+               'notes', 'deleted', 'updatedBy', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.memberId) &&
+             isEpochMillis(data.date) &&
+             (!('weightKg' in data) || (data.weightKg is number && data.weightKg >= 0 && data.weightKg <= 500)) &&
+             (!('heightCm' in data) || (data.heightCm is number && data.heightCm >= 0 && data.heightCm <= 300)) &&
+             (!('chestIn' in data) || (data.chestIn is number && data.chestIn >= 0 && data.chestIn <= 200)) &&
+             (!('waistIn' in data) || (data.waistIn is number && data.waistIn >= 0 && data.waistIn <= 200)) &&
+             (!('armsIn' in data) || (data.armsIn is number && data.armsIn >= 0 && data.armsIn <= 100)) &&
+             isOptStr(data, 'notes', 500);
+    }
+
+    function isValidProductDoc(data) {
+      return hasSubDocBase(data, 8) &&
+             data.keys().hasAll(['name', 'price', 'deleted', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['name', 'price', 'note', 'deleted', 'updatedBy', 'createdAt', 'updatedAt']) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             isRupeeNumber(data.price) &&
+             isOptStr(data, 'note', 500);
+    }
+
+    function isValidSaleDoc(data) {
+      return hasSubDocBase(data, 14) &&
+             data.keys().hasAll(['productId', 'quantity', 'totalAmount', 'date', 'deleted', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'productId', 'productNameSnapshot', 'quantity', 'totalAmount',
+               'memberId', 'buyerName', 'mode', 'date',
+               'deleted', 'updatedBy', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.productId) &&
+             data.quantity is int && data.quantity >= 1 && data.quantity <= 100000 &&
+             isRupeeNumber(data.totalAmount) &&
+             isEpochMillis(data.date) &&
+             isOptStr(data, 'productNameSnapshot', 120) &&
+             isOptId(data, 'memberId') &&
+             isOptStr(data, 'buyerName', 120) &&
+             isOptStr(data, 'mode', 40);
+    }
+
+    function isValidExtraDoc(data) {
+      return hasSubDocBase(data, 10) &&
+             data.keys().hasAll(['memberId', 'title', 'amount', 'settled', 'date', 'deleted', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['memberId', 'title', 'amount', 'settled', 'date', 'deleted', 'updatedBy', 'createdAt', 'updatedAt']) &&
+             isValidId(data.memberId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             isRupeeNumber(data.amount) &&
+             data.settled is bool &&
+             isEpochMillis(data.date);
+    }
+
+    function isValidReminderLogDoc(data) {
+      return hasSubDocBase(data, 10) &&
+             data.keys().hasAll(['memberId', 'channel', 'amount', 'sentAt', 'deleted', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'memberId', 'channel', 'amount', 'messagePreview', 'sentAt',
+               'deleted', 'updatedBy', 'createdAt', 'updatedAt'
+             ]) &&
+             data.deleted == false &&
+             isValidId(data.memberId) &&
+             data.channel is string && data.channel.size() >= 1 && data.channel.size() <= 32 &&
+             isRupeeNumber(data.amount) &&
+             isEpochMillis(data.sentAt) &&
+             isOptStr(data, 'messagePreview', 1000);
+    }
+
+    function isValidFreezeDoc(data) {
+      return hasSubDocBase(data, 12) &&
+             data.keys().hasAll(['memberId', 'fromDate', 'toDate', 'daysAdded', 'isActive', 'deleted', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'memberId', 'fromDate', 'toDate', 'daysAdded', 'reason', 'isActive',
+               'deleted', 'updatedBy', 'createdAt', 'updatedAt'
+             ]) &&
+             data.deleted == false &&
+             isValidId(data.memberId) &&
+             isEpochMillis(data.fromDate) &&
+             isEpochMillis(data.toDate) &&
+             data.daysAdded is int && data.daysAdded >= 0 && data.daysAdded <= 3650 &&
+             data.isActive is bool &&
+             isOptStr(data, 'reason', 300);
+    }
+
+    function isValidRenewalDoc(data) {
+      return hasSubDocBase(data, 12) &&
+             data.keys().hasAll(['memberId', 'oldPlanName', 'newPlanName', 'oldDueDate', 'newDueDate', 'deleted', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'memberId', 'oldPlanName', 'newPlanName', 'oldDueDate', 'newDueDate',
+               'adjustmentAmount', 'note', 'deleted', 'updatedBy', 'createdAt', 'updatedAt'
+             ]) &&
+             data.deleted == false &&
+             isValidId(data.memberId) &&
+             data.oldPlanName is string && data.oldPlanName.size() <= 100 &&
+             data.newPlanName is string && data.newPlanName.size() >= 1 && data.newPlanName.size() <= 100 &&
+             isEpochMillis(data.oldDueDate) &&
+             isEpochMillis(data.newDueDate) &&
+             (!('adjustmentAmount' in data) || isSignedRupeeNumber(data.adjustmentAmount)) &&
+             isOptStr(data, 'note', 500);
+    }
+
+    // --- SHOP / PHARMACY / ELECTRONICS VALIDATORS ---
+
+    function isValidShopItemDoc(data) {
+      return hasSubDocBase(data, 20) &&
+             data.keys().hasAll(['name', 'purchasePrice', 'salePrice', 'mrp', 'isActive', 'deleted', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'name', 'category', 'unit', 'barcode', 'batchNumber', 'expiryMillis',
+               'serialOrImei', 'warrantyMonths', 'purchasePrice', 'salePrice', 'mrp',
+               'gstPercent', 'currentStock', 'minStockAlert', 'isActive',
+               'deleted', 'updatedBy', 'createdAt', 'updatedAt'
+             ]) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 140 &&
+             isMoneyPaise(data.purchasePrice) &&
+             isMoneyPaise(data.salePrice) &&
+             isMoneyPaise(data.mrp) &&
+             data.isActive is bool &&
+             isOptStr(data, 'category', 80) &&
+             isOptStr(data, 'unit', 32) &&
+             isOptStr(data, 'barcode', 80) &&
+             isOptStr(data, 'batchNumber', 80) &&
+             (!('expiryMillis' in data) || isEpochMillis(data.expiryMillis)) &&
+             isOptStr(data, 'serialOrImei', 120) &&
+             (!('warrantyMonths' in data) || (data.warrantyMonths is int && data.warrantyMonths >= 0 && data.warrantyMonths <= 600)) &&
+             (!('gstPercent' in data) || (data.gstPercent is number && data.gstPercent >= 0 && data.gstPercent <= 100)) &&
+             (!('currentStock' in data) || isBoundedQty(data.currentStock)) &&
+             (!('minStockAlert' in data) || (data.minStockAlert is number && data.minStockAlert >= 0 && data.minStockAlert <= 10000000));
+    }
+
+    function isValidShopStockMovementDoc(data) {
+      return hasSubDocBase(data, 12) &&
+             data.keys().hasAll(['itemId', 'deltaQty', 'date', 'deleted', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'itemId', 'deltaQty', 'reason', 'note', 'unitCost', 'date',
+               'deleted', 'updatedBy', 'createdAt', 'updatedAt'
+             ]) &&
+             data.deleted == false &&
+             isValidId(data.itemId) &&
+             isBoundedQty(data.deltaQty) &&
+             (!('unitCost' in data) || isMoneyPaise(data.unitCost)) &&
+             isEpochMillis(data.date) &&
+             isOptStr(data, 'reason', 64) &&
+             isOptStr(data, 'note', 500);
+    }
+
+    function isValidShopCustomerDoc(data) {
+      return hasSubDocBase(data, 14) &&
+             data.keys().hasAll(['name', 'openingBalance', 'currentBalance', 'creditLimit', 'deleted', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'name', 'phone', 'address', 'gstin', 'openingBalance', 'currentBalance',
+               'creditLimit', 'notes', 'deleted', 'updatedBy', 'createdAt', 'updatedAt'
+             ]) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             isSignedRupeeNumber(data.openingBalance) &&
+             isSignedRupeeNumber(data.currentBalance) &&
+             isRupeeNumber(data.creditLimit) &&
+             isOptStr(data, 'phone', 24) &&
+             isOptStr(data, 'address', 300) &&
+             isOptStr(data, 'gstin', 32) &&
+             isOptStr(data, 'notes', 1000);
+    }
+
+    function isValidShopBillDoc(data) {
+      return hasSubDocBase(data, 18) &&
+             data.keys().hasAll(['billNo', 'itemsJson', 'subtotal', 'discount', 'gstAmount', 'totalAmount', 'paidAmount', 'paymentMode', 'date', 'deleted', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'billNo', 'customerId', 'customerNameSnapshot', 'itemsJson',
+               'subtotal', 'discount', 'gstAmount', 'totalAmount', 'paidAmount',
+               'paymentMode', 'note', 'date', 'deleted', 'updatedBy', 'createdAt', 'updatedAt'
+             ]) &&
+             data.deleted == false &&
+             data.billNo is string && data.billNo.size() >= 1 && data.billNo.size() <= 64 &&
+             isOptId(data, 'customerId') &&
+             isOptStr(data, 'customerNameSnapshot', 120) &&
+             data.itemsJson is string && data.itemsJson.size() >= 2 && data.itemsJson.size() <= 200000 &&
+             isMoneyPaise(data.subtotal) &&
+             isMoneyPaise(data.discount) &&
+             isMoneyPaise(data.gstAmount) &&
+             isMoneyPaise(data.totalAmount) &&
+             isMoneyPaise(data.paidAmount) &&
+             data.paymentMode is string && data.paymentMode.size() >= 1 && data.paymentMode.size() <= 40 &&
+             isOptStr(data, 'note', 500) &&
+             isEpochMillis(data.date);
+    }
+
+    function isValidShopLedgerEntryDoc(data) {
+      return hasSubDocBase(data, 12) &&
+             data.keys().hasAll(['customerId', 'entryType', 'amount', 'date', 'deleted', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'customerId', 'entryType', 'amount', 'mode', 'referenceId',
+               'note', 'date', 'deleted', 'updatedBy', 'createdAt', 'updatedAt'
+             ]) &&
+             data.deleted == false &&
+             isValidId(data.customerId) &&
+             data.entryType in ['DEBIT', 'CREDIT', 'ADJUSTMENT'] &&
+             isSignedMoneyPaise(data.amount) &&
+             (data.amount >= 0 || data.entryType == 'ADJUSTMENT') &&
+             isOptStr(data, 'mode', 40) &&
+             isOptStr(data, 'referenceId', 128) &&
+             isOptStr(data, 'note', 500) &&
+             isEpochMillis(data.date);
+    }
+
+    function isValidShopSupplierDoc(data) {
+      return hasSubDocBase(data, 10) &&
+             data.keys().hasAll(['name', 'deleted', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'name', 'phone', 'gstin', 'address', 'notes',
+               'deleted', 'updatedBy', 'createdAt', 'updatedAt'
+             ]) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             isOptStr(data, 'phone', 24) &&
+             isOptStr(data, 'gstin', 32) &&
+             isOptStr(data, 'address', 300) &&
+             isOptStr(data, 'notes', 1000);
+    }
+
+    // --- NEW SHOP / PHARMACY / ELECTRONICS MODULE VALIDATORS ---
+
+    function isValidShopPurchaseDoc(data) {
+      return hasSubDocBase(data, 18) &&
+             data.keys().hasAll(['supplierId', 'billNo', 'totalAmount', 'paidAmount', 'date', 'deleted', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'supplierId', 'supplierNameSnapshot', 'billNo', 'itemsJson',
+               'subtotal', 'discount', 'gstAmount', 'totalAmount', 'paidAmount',
+               'paymentMode', 'note', 'date', 'deleted', 'updatedBy', 'createdAt', 'updatedAt'
+             ]) &&
+             data.deleted == false &&
+             isValidId(data.supplierId) &&
+             isOptStr(data, 'supplierNameSnapshot', 120) &&
+             data.billNo is string && data.billNo.size() >= 1 && data.billNo.size() <= 64 &&
+             isOptStr(data, 'itemsJson', 200000) &&
+             (!('subtotal' in data) || isMoneyPaise(data.subtotal)) &&
+             (!('discount' in data) || isMoneyPaise(data.discount)) &&
+             (!('gstAmount' in data) || isMoneyPaise(data.gstAmount)) &&
+             isMoneyPaise(data.totalAmount) &&
+             isMoneyPaise(data.paidAmount) &&
+             isOptStr(data, 'paymentMode', 40) &&
+             isOptStr(data, 'note', 500) &&
+             isEpochMillis(data.date);
+    }
+
+    function isValidShopPrescriptionDoc(data) {
+      return hasSubDocBase(data, 16) &&
+             data.keys().hasAll(['patientName', 'date', 'deleted', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'customerId', 'patientName', 'patientPhone', 'doctorName', 'doctorRegNo',
+               'diagnosis', 'itemsJson', 'billId', 'note', 'date',
+               'deleted', 'updatedBy', 'createdAt', 'updatedAt'
+             ]) &&
+             data.deleted == false &&
+             isOptId(data, 'customerId') &&
+             data.patientName is string && data.patientName.size() >= 1 && data.patientName.size() <= 120 &&
+             isOptStr(data, 'patientPhone', 24) &&
+             isOptStr(data, 'doctorName', 120) &&
+             isOptStr(data, 'doctorRegNo', 64) &&
+             isOptStr(data, 'diagnosis', 300) &&
+             isOptStr(data, 'itemsJson', 100000) &&
+             isOptId(data, 'billId') &&
+             isOptStr(data, 'note', 500) &&
+             isEpochMillis(data.date);
+    }
+
+    function isValidShopRepairDoc(data) {
+      return hasSubDocBase(data, 18) &&
+             data.keys().hasAll(['customerName', 'deviceModel', 'status', 'estimatedAmount', 'advancePaid', 'date', 'deleted', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'customerId', 'customerName', 'customerPhone', 'deviceModel', 'serialOrImei',
+               'issueDescription', 'status', 'estimatedAmount', 'finalAmount', 'advancePaid',
+               'technicianNote', 'date', 'completedAt', 'deleted', 'updatedBy', 'createdAt', 'updatedAt'
+             ]) &&
+             isOptId(data, 'customerId') &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+             isOptStr(data, 'customerPhone', 24) &&
+             data.deviceModel is string && data.deviceModel.size() >= 1 && data.deviceModel.size() <= 120 &&
+             isOptStr(data, 'serialOrImei', 120) &&
+             isOptStr(data, 'issueDescription', 500) &&
+             data.status in ['RECEIVED', 'IN_PROGRESS', 'READY', 'DELIVERED', 'CANCELLED'] &&
+             isMoneyPaise(data.estimatedAmount) &&
+             (!('finalAmount' in data) || isMoneyPaise(data.finalAmount)) &&
+             isMoneyPaise(data.advancePaid) &&
+             isOptStr(data, 'technicianNote', 500) &&
+             isEpochMillis(data.date) &&
+             (!('completedAt' in data) || isEpochMillis(data.completedAt));
+    }
+
+    function isValidShopInstallmentDoc(data) {
+      return hasSubDocBase(data, 18) &&
+             data.keys().hasAll(['customerId', 'totalAmount', 'downPayment', 'installmentAmount', 'totalInstallments', 'paidInstallments', 'status', 'nextDueDate', 'deleted', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'billId', 'customerId', 'customerNameSnapshot', 'itemNameSnapshot',
+               'totalAmount', 'downPayment', 'installmentAmount', 'totalInstallments',
+               'paidInstallments', 'status', 'nextDueDate', 'note',
+               'deleted', 'updatedBy', 'createdAt', 'updatedAt'
+             ]) &&
+             isOptId(data, 'billId') &&
+             isValidId(data.customerId) &&
+             isOptStr(data, 'customerNameSnapshot', 120) &&
+             isOptStr(data, 'itemNameSnapshot', 140) &&
+             isMoneyPaise(data.totalAmount) &&
+             isMoneyPaise(data.downPayment) &&
+             isMoneyPaise(data.installmentAmount) &&
+             data.totalInstallments is int && data.totalInstallments >= 1 && data.totalInstallments <= 240 &&
+             data.paidInstallments is int && data.paidInstallments >= 0 && data.paidInstallments <= 240 &&
+             data.status in ['ACTIVE', 'COMPLETED', 'OVERDUE', 'CANCELLED'] &&
+             isEpochMillis(data.nextDueDate) &&
+             isOptStr(data, 'note', 500);
+    }
+
+    function isValidShopSerialUnitDoc(data) {
+      return hasSubDocBase(data, 16) &&
+             data.keys().hasAll(['itemId', 'serialOrImei', 'status', 'deleted', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'itemId', 'itemNameSnapshot', 'serialOrImei', 'batchNumber',
+               'purchaseId', 'billId', 'customerId', 'warrantyExpiryMillis',
+               'status', 'note', 'deleted', 'updatedBy', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.itemId) &&
+             isOptStr(data, 'itemNameSnapshot', 140) &&
+             data.serialOrImei is string && data.serialOrImei.size() >= 1 && data.serialOrImei.size() <= 120 &&
+             isOptStr(data, 'batchNumber', 80) &&
+             isOptId(data, 'purchaseId') &&
+             isOptId(data, 'billId') &&
+             isOptId(data, 'customerId') &&
+             (!('warrantyExpiryMillis' in data) || isEpochMillis(data.warrantyExpiryMillis)) &&
+             data.status in ['IN_STOCK', 'SOLD', 'RETURNED', 'IN_REPAIR', 'DEFECTIVE'] &&
+             isOptStr(data, 'note', 500);
+    }
+
+    function isValidShopDayBookDoc(data) {
+      return hasSubDocBase(data, 16) &&
+             data.keys().hasAll(['dateDayMillis', 'openingCash', 'closingCash', 'deleted', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'dateDayMillis', 'openingCash', 'cashIn', 'cashOut', 'upiIn',
+               'closingCash', 'expectedCash', 'variance', 'note', 'closed',
+               'deleted', 'updatedBy', 'createdAt', 'updatedAt'
+             ]) &&
+             isEpochMillis(data.dateDayMillis) &&
+             isMoneyPaise(data.openingCash) &&
+             (!('cashIn' in data) || isMoneyPaise(data.cashIn)) &&
+             (!('cashOut' in data) || isMoneyPaise(data.cashOut)) &&
+             (!('upiIn' in data) || isMoneyPaise(data.upiIn)) &&
+             isMoneyPaise(data.closingCash) &&
+             (!('expectedCash' in data) || isMoneyPaise(data.expectedCash)) &&
+             (!('variance' in data) || isSignedMoneyPaise(data.variance)) &&
+             isOptStr(data, 'note', 500) &&
+             (!('closed' in data) || data.closed is bool);
+    }
+
+    // --- COLLECTION RULES ---
+
+    // 1. superAdmins/{email}: Console-managed only. Signed-in user can only check their own doc.
+    match /superAdmins/{email} {
+      allow get: if isSignedIn() && userEmail() == email;
+      allow list, create, update, delete: if false;
+    }
+
+    // 2. gymUsers/{email}: Self can read own role doc; Super Admin manages all;
+    //    New users can self-register via atomic batch when config/app.autoApprove != false.
+    match /gymUsers/{email} {
+      allow get: if isSignedIn() && (userEmail() == email || isSuperAdmin());
+      allow list: if isSuperAdmin() && hasValidQueryLimit();
+      allow create: if isValidEmail(email) &&
+                       isValidGymUser(incoming()) &&
+                       (
+                         (
+                           isSignedIn() &&
+                           email == userEmail() &&
+                           incoming().role == 'owner' &&
+                           !isSuperAdmin() &&
+                           isAutoApproveEnabled() &&
+                           getAfter(/databases/$(database)/documents/gyms/$(incoming().gymId)).data.ownerEmail == userEmail() &&
+                           getAfter(/databases/$(database)/documents/gyms/$(incoming().gymId)).data.status == 'trial'
+                         ) ||
+                         isSuperAdmin()
+                       );
+      allow update: if isSuperAdmin() &&
+                       isValidEmail(email) &&
+                       isValidGymUser(incoming()) &&
+                       incoming().createdAt == existing().createdAt;
+      allow delete: if isSuperAdmin();
+    }
+
+    // 3. gyms/{gymId}: Super Admin manages status/billing/access/businessType;
+    //    New user self-signup creates a trial business (max 15d) when autoApprove != false;
+    //    Gym Owner can update branding/profile only (NEVER businessType/status/paidUntil/plan).
+    match /gyms/{gymId} {
+      allow get: if isSignedIn() && isValidId(gymId) && (isGymMemberOnly(gymId) || isSuperAdmin());
+      allow list: if isSuperAdmin() && hasValidQueryLimit();
+      allow create: if isValidId(gymId) &&
+                       isValidGym(incoming()) &&
+                       (
+                         (
+                           isSignedIn() &&
+                           incoming().ownerEmail == userEmail() &&
+                           incoming().status == 'trial' &&
+                           incoming().staffEmails.size() == 0 &&
+                           (!('referredBy' in incoming()) || incoming().referredBy == '') &&
+                           incoming().paidUntil <= request.time + duration.value(15, 'd') &&
+                           !hasGymUser() &&
+                           !isSuperAdmin() &&
+                           isAutoApproveEnabled() &&
+                           getAfter(/databases/$(database)/documents/gymUsers/$(userEmail())).data.gymId == gymId &&
+                           getAfter(/databases/$(database)/documents/gymUsers/$(userEmail())).data.role == 'owner'
+                         ) ||
+                         isSuperAdmin()
+                       );
+      allow update: if isSignedIn() &&
+                       isValidId(gymId) &&
+                       isValidGym(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (
+                           isGymOwnerActiveExisting(gymId, existing()) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'name', 'brandColor', 'logoBase64', 'address', 'phone',
+                             'gstNumber', 'drugLicenceNo', 'gstEnabled', 'updatedAt'
+                           ])
+                         ) ||
+                         isSuperAdmin()
+                       );
+      allow delete: if false;
+
+      // --- BUSINESS SUBCOLLECTIONS ---
+      // Strictly isolated to active/trial members of THIS gymId (within 5-day grace).
+      // Super Admins CANNOT read or write any business subcollection.
+      // Every read/write uses at most 2 lookups: 1 get(gymUsers) + 1 get(gyms).
+
+      // Settings (Owner write & delete; Member read)
+      match /settings/{docId} {
+        allow get: if docId == 'app' && hasActiveGymRole(gymId, false);
+        allow list: if hasActiveGymRole(gymId, false) && hasValidQueryLimit();
+        allow create, update: if docId == 'app' && hasActiveGymRole(gymId, true) && isValidSettingsDoc(incoming());
+        allow delete: if docId == 'app' && hasActiveGymRole(gymId, true);
+      }
+
+      // --- APPEND-ONLY SUBCOLLECTIONS (create-only; update & delete always false) ---
+
+      match /payments/{docId} {
+        allow get: if isValidId(docId) && hasActiveGymRole(gymId, false);
+        allow list: if hasActiveGymRole(gymId, false) && hasValidQueryLimit();
+        allow create: if isValidId(docId) && hasActiveGymRole(gymId, false) && isValidPaymentDoc(incoming());
+        allow update, delete: if false;
+      }
+
+      match /shopBills/{docId} {
+        allow get: if isValidId(docId) && hasActiveGymRole(gymId, false);
+        allow list: if hasActiveGymRole(gymId, false) && hasValidQueryLimit();
+        allow create: if isValidId(docId) && hasActiveGymRole(gymId, false) && isValidShopBillDoc(incoming());
+        allow update, delete: if false;
+      }
+
+      match /shopStockMovements/{docId} {
+        allow get: if isValidId(docId) && hasActiveGymRole(gymId, false);
+        allow list: if hasActiveGymRole(gymId, false) && hasValidQueryLimit();
+        allow create: if isValidId(docId) && hasActiveGymRole(gymId, false) && isValidShopStockMovementDoc(incoming());
+        allow update, delete: if false;
+      }
+
+      match /shopLedgerEntries/{docId} {
+        allow get: if isValidId(docId) && hasActiveGymRole(gymId, false);
+        allow list: if hasActiveGymRole(gymId, false) && hasValidQueryLimit();
+        allow create: if isValidId(docId) && hasActiveGymRole(gymId, false) && isValidShopLedgerEntryDoc(incoming());
+        allow update, delete: if false;
+      }
+
+      match /reminderLogs/{docId} {
+        allow get: if isValidId(docId) && hasActiveGymRole(gymId, false);
+        allow list: if hasActiveGymRole(gymId, false) && hasValidQueryLimit();
+        allow create: if isValidId(docId) && hasActiveGymRole(gymId, false) && isValidReminderLogDoc(incoming());
+        allow update, delete: if false;
+      }
+
+      match /freezes/{docId} {
+        allow get: if isValidId(docId) && hasActiveGymRole(gymId, false);
+        allow list: if hasActiveGymRole(gymId, false) && hasValidQueryLimit();
+        allow create: if isValidId(docId) && hasActiveGymRole(gymId, false) && isValidFreezeDoc(incoming());
+        allow update, delete: if false;
+      }
+
+      match /renewals/{docId} {
+        allow get: if isValidId(docId) && hasActiveGymRole(gymId, false);
+        allow list: if hasActiveGymRole(gymId, false) && hasValidQueryLimit();
+        allow create: if isValidId(docId) && hasActiveGymRole(gymId, false) && isValidRenewalDoc(incoming());
+        allow update, delete: if false;
+      }
+
+      match /shopPurchases/{docId} {
+        allow get: if isValidId(docId) && hasActiveGymRole(gymId, false);
+        allow list: if hasActiveGymRole(gymId, false) && hasValidQueryLimit();
+        allow create: if isValidId(docId) && hasActiveGymRole(gymId, false) && isValidShopPurchaseDoc(incoming());
+        allow update, delete: if false;
+      }
+
+      match /shopPrescriptions/{docId} {
+        allow get: if isValidId(docId) && hasActiveGymRole(gymId, false);
+        allow list: if hasActiveGymRole(gymId, false) && hasValidQueryLimit();
+        allow create: if isValidId(docId) && hasActiveGymRole(gymId, false) && isValidShopPrescriptionDoc(incoming());
+        allow update, delete: if false;
+      }
+
+      // --- OWNER-ONLY MUTABLE SUBCOLLECTIONS (Owner create/update/delete; Staff read-only) ---
+
+      match /plans/{docId} {
+        allow get: if isValidId(docId) && hasActiveGymRole(gymId, false);
+        allow list: if hasActiveGymRole(gymId, false) && hasValidQueryLimit();
+        allow create: if isValidId(docId) && hasActiveGymRole(gymId, true) && isValidPlanDoc(incoming());
+        allow update: if isValidId(docId) && hasActiveGymRole(gymId, true) && isValidPlanDoc(incoming()) && incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(docId) && hasActiveGymRole(gymId, true);
+      }
+
+      match /trainers/{docId} {
+        allow get: if isValidId(docId) && hasActiveGymRole(gymId, false);
+        allow list: if hasActiveGymRole(gymId, false) && hasValidQueryLimit();
+        allow create: if isValidId(docId) && hasActiveGymRole(gymId, true) && isValidTrainerDoc(incoming());
+        allow update: if isValidId(docId) && hasActiveGymRole(gymId, true) && isValidTrainerDoc(incoming()) && incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(docId) && hasActiveGymRole(gymId, true);
+      }
+
+      match /batches/{docId} {
+        allow get: if isValidId(docId) && hasActiveGymRole(gymId, false);
+        allow list: if hasActiveGymRole(gymId, false) && hasValidQueryLimit();
+        allow create: if isValidId(docId) && hasActiveGymRole(gymId, true) && isValidBatchDoc(incoming());
+        allow update: if isValidId(docId) && hasActiveGymRole(gymId, true) && isValidBatchDoc(incoming()) && incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(docId) && hasActiveGymRole(gymId, true);
+      }
+
+      match /products/{docId} {
+        allow get: if isValidId(docId) && hasActiveGymRole(gymId, false);
+        allow list: if hasActiveGymRole(gymId, false) && hasValidQueryLimit();
+        allow create: if isValidId(docId) && hasActiveGymRole(gymId, true) && isValidProductDoc(incoming());
+        allow update: if isValidId(docId) && hasActiveGymRole(gymId, true) && isValidProductDoc(incoming()) && incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(docId) && hasActiveGymRole(gymId, true);
+      }
+
+      match /shopItems/{docId} {
+        allow get: if isValidId(docId) && hasActiveGymRole(gymId, false);
+        allow list: if hasActiveGymRole(gymId, false) && hasValidQueryLimit();
+        allow create: if isValidId(docId) && hasActiveGymRole(gymId, true) && isValidShopItemDoc(incoming());
+        allow update: if isValidId(docId) && hasActiveGymRole(gymId, true) && isValidShopItemDoc(incoming()) && incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(docId) && hasActiveGymRole(gymId, true);
+      }
+
+      match /shopSuppliers/{docId} {
+        allow get: if isValidId(docId) && hasActiveGymRole(gymId, false);
+        allow list: if hasActiveGymRole(gymId, false) && hasValidQueryLimit();
+        allow create: if isValidId(docId) && hasActiveGymRole(gymId, true) && isValidShopSupplierDoc(incoming());
+        allow update: if isValidId(docId) && hasActiveGymRole(gymId, true) && isValidShopSupplierDoc(incoming()) && incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(docId) && hasActiveGymRole(gymId, true);
+      }
+
+      match /expenses/{docId} {
+        allow get: if isValidId(docId) && hasActiveGymRole(gymId, false);
+        allow list: if hasActiveGymRole(gymId, false) && hasValidQueryLimit();
+        allow create: if isValidId(docId) && hasActiveGymRole(gymId, true) && isValidExpenseDoc(incoming());
+        allow update: if isValidId(docId) && hasActiveGymRole(gymId, true) && isValidExpenseDoc(incoming()) && incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(docId) && hasActiveGymRole(gymId, true);
+      }
+
+      match /extras/{docId} {
+        allow get: if isValidId(docId) && hasActiveGymRole(gymId, false);
+        allow list: if hasActiveGymRole(gymId, false) && hasValidQueryLimit();
+        allow create: if isValidId(docId) && hasActiveGymRole(gymId, true) && isValidExtraDoc(incoming());
+        allow update: if isValidId(docId) && hasActiveGymRole(gymId, true) && isValidExtraDoc(incoming()) && incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(docId) && hasActiveGymRole(gymId, true);
+      }
+
+      // --- STAFF + OWNER MUTABLE SUBCOLLECTIONS (Staff create/update with deleted==false; Owner delete) ---
+
+      match /members/{docId} {
+        allow get: if isValidId(docId) && hasActiveGymRole(gymId, false);
+        allow list: if hasActiveGymRole(gymId, false) && hasValidQueryLimit();
+        allow create: if isValidId(docId) && canWriteStaffMutable(gymId, incoming()) && isValidMemberDoc(incoming());
+        allow update: if isValidId(docId) && canWriteStaffMutable(gymId, incoming()) && isValidMemberDoc(incoming()) && incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(docId) && hasActiveGymRole(gymId, true);
+      }
+
+      match /attendance/{docId} {
+        allow get: if isValidId(docId) && hasActiveGymRole(gymId, false);
+        allow list: if hasActiveGymRole(gymId, false) && hasValidQueryLimit();
+        allow create: if isValidId(docId) && canWriteStaffMutable(gymId, incoming()) && isValidAttendanceDoc(incoming());
+        allow update: if isValidId(docId) && canWriteStaffMutable(gymId, incoming()) && isValidAttendanceDoc(incoming()) && incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(docId) && hasActiveGymRole(gymId, true);
+      }
+
+      match /enquiries/{docId} {
+        allow get: if isValidId(docId) && hasActiveGymRole(gymId, false);
+        allow list: if hasActiveGymRole(gymId, false) && hasValidQueryLimit();
+        allow create: if isValidId(docId) && canWriteStaffMutable(gymId, incoming()) && isValidEnquiryDoc(incoming());
+        allow update: if isValidId(docId) && canWriteStaffMutable(gymId, incoming()) && isValidEnquiryDoc(incoming()) && incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(docId) && hasActiveGymRole(gymId, true);
+      }
+
+      match /measurements/{docId} {
+        allow get: if isValidId(docId) && hasActiveGymRole(gymId, false);
+        allow list: if hasActiveGymRole(gymId, false) && hasValidQueryLimit();
+        allow create: if isValidId(docId) && canWriteStaffMutable(gymId, incoming()) && isValidMeasurementDoc(incoming());
+        allow update: if isValidId(docId) && canWriteStaffMutable(gymId, incoming()) && isValidMeasurementDoc(incoming()) && incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(docId) && hasActiveGymRole(gymId, true);
+      }
+
+      match /shopCustomers/{docId} {
+        allow get: if isValidId(docId) && hasActiveGymRole(gymId, false);
+        allow list: if hasActiveGymRole(gymId, false) && hasValidQueryLimit();
+        allow create: if isValidId(docId) && canWriteStaffMutable(gymId, incoming()) && isValidShopCustomerDoc(incoming());
+        allow update: if isValidId(docId) && canWriteStaffMutable(gymId, incoming()) && isValidShopCustomerDoc(incoming()) && incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(docId) && hasActiveGymRole(gymId, true);
+      }
+
+      match /sales/{docId} {
+        allow get: if isValidId(docId) && hasActiveGymRole(gymId, false);
+        allow list: if hasActiveGymRole(gymId, false) && hasValidQueryLimit();
+        allow create: if isValidId(docId) && canWriteStaffMutable(gymId, incoming()) && isValidSaleDoc(incoming());
+        allow update: if isValidId(docId) && canWriteStaffMutable(gymId, incoming()) && isValidSaleDoc(incoming()) && incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(docId) && hasActiveGymRole(gymId, true);
+      }
+
+      match /shopRepairs/{docId} {
+        allow get: if isValidId(docId) && hasActiveGymRole(gymId, false);
+        allow list: if hasActiveGymRole(gymId, false) && hasValidQueryLimit();
+        allow create: if isValidId(docId) && canWriteStaffMutable(gymId, incoming()) && isValidShopRepairDoc(incoming());
+        allow update: if isValidId(docId) && canWriteStaffMutable(gymId, incoming()) && isValidShopRepairDoc(incoming()) && incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(docId) && hasActiveGymRole(gymId, true);
+      }
+
+      match /shopInstallments/{docId} {
+        allow get: if isValidId(docId) && hasActiveGymRole(gymId, false);
+        allow list: if hasActiveGymRole(gymId, false) && hasValidQueryLimit();
+        allow create: if isValidId(docId) && canWriteStaffMutable(gymId, incoming()) && isValidShopInstallmentDoc(incoming());
+        allow update: if isValidId(docId) && canWriteStaffMutable(gymId, incoming()) && isValidShopInstallmentDoc(incoming()) && incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(docId) && hasActiveGymRole(gymId, true);
+      }
+
+      match /shopSerialUnits/{docId} {
+        allow get: if isValidId(docId) && hasActiveGymRole(gymId, false);
+        allow list: if hasActiveGymRole(gymId, false) && hasValidQueryLimit();
+        allow create: if isValidId(docId) && canWriteStaffMutable(gymId, incoming()) && isValidShopSerialUnitDoc(incoming());
+        allow update: if isValidId(docId) && canWriteStaffMutable(gymId, incoming()) && isValidShopSerialUnitDoc(incoming()) && incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(docId) && hasActiveGymRole(gymId, true);
+      }
+
+      match /shopDayBook/{docId} {
+        allow get: if isValidId(docId) && hasActiveGymRole(gymId, false);
+        allow list: if hasActiveGymRole(gymId, false) && hasValidQueryLimit();
+        allow create: if isValidId(docId) && canWriteStaffMutable(gymId, incoming()) && isValidShopDayBookDoc(incoming());
+        allow update: if isValidId(docId) && canWriteStaffMutable(gymId, incoming()) && isValidShopDayBookDoc(incoming()) && incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(docId) && hasActiveGymRole(gymId, true);
+      }
+    }
+
+    // 4. referralCodes/{code}: Signed-in users can look up a single code; Super Admin manages;
+    //    Self-signup can claim a fresh code atomically with gym creation.
+    match /referralCodes/{code} {
+      allow get: if isSignedIn() && isValidCode(code);
+      allow list: if isSuperAdmin() && hasValidQueryLimit();
+      allow create: if isValidCode(code) &&
+                       isValidReferralCodeDoc(incoming()) &&
+                       (
+                         (
+                           isSignedIn() &&
+                           !hasGymUser() &&
+                           !isSuperAdmin() &&
+                           isAutoApproveEnabled() &&
+                           getAfter(/databases/$(database)/documents/gyms/$(incoming().gymId)).data.ownerEmail == userEmail() &&
+                           getAfter(/databases/$(database)/documents/gyms/$(incoming().gymId)).data.referralCode == code
+                         ) ||
+                         isSuperAdmin()
+                       );
+      allow update: if isSuperAdmin() &&
+                       isValidCode(code) &&
+                       isValidReferralCodeDoc(incoming()) &&
+                       incoming().createdAt == existing().createdAt;
+      allow delete: if isSuperAdmin();
+    }
+
+    // 5. accessRequests/{uid}: Users can create/update their own pending request; Super Admin reviews all.
+    match /accessRequests/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isSuperAdmin());
+      allow list: if isSuperAdmin() && hasValidQueryLimit();
+      allow create: if isSignedIn() &&
+                       isValidId(uid) &&
+                       request.auth.uid == uid &&
+                       isValidAccessRequest(incoming()) &&
+                       incoming().uid == request.auth.uid &&
+                       incoming().email == userEmail() &&
+                       incoming().status == 'pending' &&
+                       (!('rejectionReason' in incoming()) || incoming().rejectionReason == '') &&
+                       !('approvedAt' in incoming()) &&
+                       !('rejectedAt' in incoming()) &&
+                       !('gymId' in incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(uid) &&
+                       isValidAccessRequest(incoming()) &&
+                       incoming().uid == existing().uid &&
+                       incoming().email == existing().email &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (
+                           isSuperAdmin() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'rejectionReason', 'approvedAt', 'rejectedAt', 'gymId', 'businessType', 'updatedAt']) &&
+                           (
+                             (
+                               existing().status == 'pending' &&
+                               incoming().status == 'approved' &&
+                               'gymId' in incoming() &&
+                               isValidId(incoming().gymId) &&
+                               'approvedAt' in incoming() &&
+                               incoming().approvedAt is timestamp
+                             ) ||
+                             (
+                               existing().status == 'pending' &&
+                               incoming().status == 'rejected' &&
+                               'rejectedAt' in incoming() &&
+                               incoming().rejectedAt is timestamp
+                             ) ||
+                             (
+                               existing().status == 'rejected' &&
+                               incoming().status == 'pending' &&
+                               (!('rejectionReason' in incoming()) || incoming().rejectionReason == '')
+                             )
+                           )
+                         ) ||
+                         (
+                           request.auth.uid == uid &&
+                           existing().status == 'pending' &&
+                           incoming().status == 'pending' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'gymName', 'phone', 'city', 'businessType', 'referralCode', 'updatedAt'])
+                         )
+                       );
+      allow delete: if isSuperAdmin();
+    }
+
+    // 6. config/app: Signed-in users can read app config; only Super Admin writes.
+    match /config/{docId} {
+      allow get: if isSignedIn() && docId == 'app';
+      allow list: if false;
+      allow create, update: if isSuperAdmin() && docId == 'app' && isValidAppConfig(incoming());
+      allow delete: if false;
+    }
+  }
+}

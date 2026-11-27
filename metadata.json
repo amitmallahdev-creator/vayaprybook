@@ -1,0 +1,6 @@
+{
+  "name": "VyaparBook",
+  "description": "Offline-first multi-business ledger & management app for Gym, Tuition, Pharmacy, Grocery, and Electronics with cloud sync and WhatsApp receipts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

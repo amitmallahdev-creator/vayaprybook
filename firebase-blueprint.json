@@ -1,0 +1,261 @@
+{
+  "entities": {
+    "SuperAdmin": {
+      "title": "SuperAdmin",
+      "description": "Manually provisioned platform super admin marker keyed by lowercase normalized email.",
+      "type": "object",
+      "properties": {
+        "note": {
+          "type": "string",
+          "description": "Optional admin label"
+        }
+      }
+    },
+    "GymUser": {
+      "title": "GymUser",
+      "description": "Maps a normalized Google email to a gymId and role (owner or staff).",
+      "type": "object",
+      "properties": {
+        "gymId": { "type": "string", "description": "Target business/gym document ID" },
+        "role": { "type": "string", "enum": ["owner", "staff"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["gymId", "role", "createdAt", "updatedAt"]
+    },
+    "Gym": {
+      "title": "Gym",
+      "description": "Business tenant metadata, businessType, licensing status, and branding.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "ownerEmail": { "type": "string" },
+        "staffEmails": { "type": "array", "description": "Up to 20 lowercase staff emails" },
+        "businessType": { "type": "string", "enum": ["gym", "tuition", "pharmacy", "grocery", "electronics"] },
+        "status": { "type": "string", "enum": ["active", "trial", "suspended"] },
+        "paidUntil": { "type": "string", "format": "date-time" },
+        "plan": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "brandColor": { "type": "string" },
+        "referralCode": { "type": "string" },
+        "referredBy": { "type": "string" },
+        "logoBase64": { "type": "string" },
+        "notes": { "type": "string" },
+        "address": { "type": "string" },
+        "phone": { "type": "string" },
+        "gstNumber": { "type": "string" },
+        "drugLicenceNo": { "type": "string" },
+        "gstEnabled": { "type": "boolean" }
+      },
+      "required": ["name", "ownerEmail", "staffEmails", "status", "paidUntil", "plan", "createdAt", "updatedAt"]
+    },
+    "ReferralCode": {
+      "title": "ReferralCode",
+      "description": "Lookup index mapping uppercase referral codes to a gymId and gymName.",
+      "type": "object",
+      "properties": {
+        "gymId": { "type": "string" },
+        "gymName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["gymId", "gymName", "createdAt", "updatedAt"]
+    },
+    "AccessRequest": {
+      "title": "AccessRequest",
+      "description": "Access request submitted by an authenticated user when autoApprove is false.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "gymName": { "type": "string" },
+        "phone": { "type": "string" },
+        "city": { "type": "string" },
+        "email": { "type": "string" },
+        "businessType": { "type": "string", "enum": ["gym", "tuition", "pharmacy", "grocery", "electronics"] },
+        "referralCode": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "rejectionReason": { "type": "string" },
+        "approvedAt": { "type": "string", "format": "date-time" },
+        "rejectedAt": { "type": "string", "format": "date-time" },
+        "gymId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "gymName", "phone", "city", "email", "status", "createdAt", "updatedAt"]
+    },
+    "AppConfig": {
+      "title": "AppConfig",
+      "description": "Global application configuration at config/app (support WhatsApp, autoApprove, trial settings, version updates).",
+      "type": "object",
+      "properties": {
+        "downloadUrl": { "type": "string" },
+        "supportWhatsApp": { "type": "string" },
+        "autoApprove": { "type": "boolean" },
+        "trialDays": { "type": "integer" },
+        "rewardMonths": { "type": "integer" },
+        "latestVersionCode": { "type": "integer" },
+        "minVersionCode": { "type": "integer" },
+        "latestVersionName": { "type": "string" },
+        "changelog_en": { "type": "string" },
+        "changelog_hi": { "type": "string" },
+        "updateUrl": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["updatedAt"]
+    },
+    "GymSyncRecord": {
+      "title": "GymSyncRecord",
+      "description": "Synced business subcollection record under gyms/{gymId}/...",
+      "type": "object",
+      "properties": {
+        "deleted": { "type": "boolean" },
+        "updatedBy": { "type": "string" },
+        "photoThumbnailBase64": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["deleted", "createdAt", "updatedAt"]
+    },
+    "GymPaymentRecord": {
+      "title": "GymPaymentRecord",
+      "description": "Append-only payment ledger entry under gyms/{gymId}/payments/{paymentId}.",
+      "type": "object",
+      "properties": {
+        "memberId": { "type": "string" },
+        "amount": { "type": "number" },
+        "receiptNo": { "type": "string" },
+        "deleted": { "type": "boolean" },
+        "updatedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberId", "amount", "receiptNo", "deleted", "createdAt", "updatedAt"]
+    },
+    "GymSyncedSettings": {
+      "title": "GymSyncedSettings",
+      "description": "Synced business-wide settings under gyms/{gymId}/settings/app.",
+      "type": "object",
+      "properties": {
+        "updatedBy": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["updatedAt"]
+    }
+  },
+  "firestore": {
+    "/superAdmins/{email}": {
+      "schema": { "$ref": "#/entities/SuperAdmin" },
+      "description": "Manually configured super admin allowlist keyed by lowercase email."
+    },
+    "/gymUsers/{email}": {
+      "schema": { "$ref": "#/entities/GymUser" },
+      "description": "Email-to-business and role mapping."
+    },
+    "/gyms/{gymId}": {
+      "schema": { "$ref": "#/entities/Gym" },
+      "description": "Business tenant status, businessType, license paidUntil, branding, and referral metadata."
+    },
+    "/referralCodes/{code}": {
+      "schema": { "$ref": "#/entities/ReferralCode" },
+      "description": "Referral code lookup table for businesses."
+    },
+    "/accessRequests/{uid}": {
+      "schema": { "$ref": "#/entities/AccessRequest" },
+      "description": "Access requests submitted when autoApprove is disabled."
+    },
+    "/config/{docId}": {
+      "schema": { "$ref": "#/entities/AppConfig" },
+      "description": "Global app configuration document (config/app)."
+    },
+    "/gyms/{gymId}/settings/{docId}": {
+      "schema": { "$ref": "#/entities/GymSyncedSettings" },
+      "description": "Synced business-wide settings (profile, payment config, templates, feature toggles)."
+    },
+    "/gyms/{gymId}/members/{docId}": {
+      "schema": { "$ref": "#/entities/GymSyncRecord" },
+      "description": "Members/customers/students subcollection."
+    },
+    "/gyms/{gymId}/payments/{docId}": {
+      "schema": { "$ref": "#/entities/GymPaymentRecord" },
+      "description": "Append-only payments subcollection."
+    },
+    "/gyms/{gymId}/plans/{docId}": {
+      "schema": { "$ref": "#/entities/GymSyncRecord" },
+      "description": "Plans subcollection."
+    },
+    "/gyms/{gymId}/attendance/{docId}": {
+      "schema": { "$ref": "#/entities/GymSyncRecord" },
+      "description": "Attendance records subcollection."
+    },
+    "/gyms/{gymId}/expenses/{docId}": {
+      "schema": { "$ref": "#/entities/GymSyncRecord" },
+      "description": "Expenses subcollection."
+    },
+    "/gyms/{gymId}/trainers/{docId}": {
+      "schema": { "$ref": "#/entities/GymSyncRecord" },
+      "description": "Trainers/staff subcollection."
+    },
+    "/gyms/{gymId}/batches/{docId}": {
+      "schema": { "$ref": "#/entities/GymSyncRecord" },
+      "description": "Batches subcollection."
+    },
+    "/gyms/{gymId}/enquiries/{docId}": {
+      "schema": { "$ref": "#/entities/GymSyncRecord" },
+      "description": "Enquiries subcollection."
+    },
+    "/gyms/{gymId}/measurements/{docId}": {
+      "schema": { "$ref": "#/entities/GymSyncRecord" },
+      "description": "Body measurements subcollection."
+    },
+    "/gyms/{gymId}/products/{docId}": {
+      "schema": { "$ref": "#/entities/GymSyncRecord" },
+      "description": "Products/items subcollection."
+    },
+    "/gyms/{gymId}/sales/{docId}": {
+      "schema": { "$ref": "#/entities/GymSyncRecord" },
+      "description": "Product sales subcollection."
+    },
+    "/gyms/{gymId}/extras/{docId}": {
+      "schema": { "$ref": "#/entities/GymSyncRecord" },
+      "description": "Extra charges subcollection."
+    },
+    "/gyms/{gymId}/reminderLogs/{docId}": {
+      "schema": { "$ref": "#/entities/GymSyncRecord" },
+      "description": "Reminder logs subcollection."
+    },
+    "/gyms/{gymId}/freezes/{docId}": {
+      "schema": { "$ref": "#/entities/GymSyncRecord" },
+      "description": "Member freezes subcollection."
+    },
+    "/gyms/{gymId}/renewals/{docId}": {
+      "schema": { "$ref": "#/entities/GymSyncRecord" },
+      "description": "Renewal history subcollection."
+    },
+    "/gyms/{gymId}/shopItems/{docId}": {
+      "schema": { "$ref": "#/entities/GymSyncRecord" },
+      "description": "Shop inventory items (pharmacy/grocery/electronics) subcollection."
+    },
+    "/gyms/{gymId}/shopStockMovements/{docId}": {
+      "schema": { "$ref": "#/entities/GymSyncRecord" },
+      "description": "Shop stock adjustments/movements subcollection."
+    },
+    "/gyms/{gymId}/shopCustomers/{docId}": {
+      "schema": { "$ref": "#/entities/GymSyncRecord" },
+      "description": "Shop khata customers subcollection."
+    },
+    "/gyms/{gymId}/shopBills/{docId}": {
+      "schema": { "$ref": "#/entities/GymSyncRecord" },
+      "description": "Shop bills subcollection."
+    },
+    "/gyms/{gymId}/shopLedgerEntries/{docId}": {
+      "schema": { "$ref": "#/entities/GymSyncRecord" },
+      "description": "Shop customer khata ledger entries subcollection."
+    },
+    "/gyms/{gymId}/shopSuppliers/{docId}": {
+      "schema": { "$ref": "#/entities/GymSyncRecord" },
+      "description": "Shop suppliers subcollection."
+    }
+  }
+}
