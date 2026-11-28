@@ -103,7 +103,7 @@ jobs:
           KEYSTORE_TMP="${RUNNER_TEMP}/release.jks"
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$KEYSTORE_TMP"
           chmod 600 "$KEYSTORE_TMP"
-
+          keytool -list -keystore "$KEYSTORE_TMP" -storepass:env ANDROID_STORE_PASSWORD
           # Align alias to 'upload' (required by app/build.gradle.kts) without generating any new key
           if ! keytool -list -keystore "$KEYSTORE_TMP" -alias upload -storepass:env ANDROID_STORE_PASSWORD >/dev/null 2>&1; then
             if keytool -list -keystore "$KEYSTORE_TMP" -alias androiddebugkey -storepass:env ANDROID_STORE_PASSWORD >/dev/null 2>&1; then
