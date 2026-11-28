@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "637168576745",
+    "project_id": "gen-lang-client-0232758562",
+    "storage_bucket": "gen-lang-client-0232758562.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:637168576745:android:d1edd7d0e5cbfa31e3e878",
+        "android_client_info": {
+          "package_name": "com.amitmallah.gymbook"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "637168576745-gkq896lleea95hqf20gefjgobv6m91ib.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.amitmallah.gymbook",
+            "certificate_hash": "2c53fd74410c22ccb4bf50db9219fcd1a957de3d"
+          }
+        },
+        {
+          "client_id": "637168576745-0kkpi0muk41uvjn1o4o3b52ef4ebj99t.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCRtLBcbelIVEjJQy4PFkTeHy-6CY-xC7A"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "637168576745-0kkpi0muk41uvjn1o4o3b52ef4ebj99t.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
