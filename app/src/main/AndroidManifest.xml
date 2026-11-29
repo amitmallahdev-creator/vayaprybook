@@ -47,6 +47,7 @@
         tools:node="remove" />
 
 </provider>
+             
         <activity
             android:name=".MainActivity"
             android:exported="true"
