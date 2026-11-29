@@ -216,8 +216,9 @@ jobs:
 
           echo "Package: $ACTUAL_PACKAGE"
           echo "Version Code: $ACTUAL_VERSION_CODE"
-          echo "Version Name: $ACTUAL_VERSION_NAME"
-
+          echo "Version Name: $ACTUAL_VERSION_NAME"   
+          echo "FULL APK BADGING: $BADGING"
+          
           if [[ "$ACTUAL_PACKAGE" != "${{ steps.meta.outputs.app_id }}" ]] || \
              [[ "$ACTUAL_VERSION_CODE" != "${{ steps.meta.outputs.version_code }}" ]] || \
              [[ "$ACTUAL_VERSION_NAME" != "${{ steps.meta.outputs.version_name }}" ]]; then
