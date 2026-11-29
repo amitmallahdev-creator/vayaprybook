@@ -140,52 +140,95 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: gradle :app:assembleRelease --no-daemon
 
+     
       - name: Verify APK signature and package metadata
         shell: bash
         run: |
           set -euo pipefail
+
           APK_PATH="app/build/outputs/apk/release/app-release.apk"
+
+          echo "=== Checking APK file ==="
           if [[ ! -f "$APK_PATH" ]]; then
-            echo "ERROR: Release APK not found at $APK_PATH"
+            echo "::error::Release APK not found at $APK_PATH"
             exit 1
           fi
 
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           APKSIGNER=$(find "$SDK_ROOT/build-tools" -maxdepth 2 -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
+
           if [[ -z "$APKSIGNER" || ! -x "$APKSIGNER" ]]; then
-            echo "ERROR: apksigner not found under $SDK_ROOT/build-tools"
+            echo "::error::apksigner not found under $SDK_ROOT/build-tools"
             exit 1
           fi
 
-          CERT_OUTPUT=$("$APKSIGNER" verify --print-certs "$APK_PATH")
-          ACTUAL_SHA1=$(printf '%s\n' "$CERT_OUTPUT" \
-            | grep -i 'Signer #1 certificate SHA-1 digest:' \
-            | head -n 1 \
-            | awk -F: '{print $2}' \
-            | tr -d '[:space:]' \
-            | tr '[:upper:]' '[:lower:]')
+          echo "=== Verifying APK signature ==="
+          set +e
+          CERT_OUTPUT=$("$APKSIGNER" verify --verbose --print-certs "$APK_PATH" 2>&1)
+          VERIFY_STATUS=$?
+          set -e
 
-          if [[ "$ACTUAL_SHA1" != "$EXPECTED_SHA1" ]]; then
-            echo "ERROR: APK signing certificate SHA-1 mismatch!"
-            echo "  Expected: $EXPECTED_SHA1"
-            echo "  Actual:   ${ACTUAL_SHA1:-<none>}"
+          echo "$CERT_OUTPUT"
+
+          if [[ "$VERIFY_STATUS" -ne 0 ]]; then
+            echo "::error::APK signature verification failed."
             exit 1
           fi
-          echo "Verified APK signing certificate SHA-1: $ACTUAL_SHA1"
+
+          ACTUAL_SHA1=$(printf '%s\n' "$CERT_OUTPUT" | awk '
+            tolower($0) ~ /certificate sha-1 digest:/ {
+              sub(/^.*digest:[[:space:]]*/, "")
+              gsub(/[^0-9a-fA-F]/, "")
+              print tolower($0)
+              exit
+            }
+          ')
+
+          if [[ -z "$ACTUAL_SHA1" ]]; then
+            echo "::error::Could not extract SHA-1 from certificate output."
+            exit 1
+          fi
+
+          EXPECTED_NORMALIZED=$(printf '%s' "$EXPECTED_SHA1" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
+
+          echo "Expected SHA-1: $EXPECTED_NORMALIZED"
+          echo "Actual SHA-1:   $ACTUAL_SHA1"
+
+          if [[ "$ACTUAL_SHA1" != "$EXPECTED_NORMALIZED" ]]; then
+            echo "::error::APK signing certificate SHA-1 mismatch."
+            exit 1
+          fi
+
+          echo "=== Checking APK package metadata ==="
 
           AAPT2="$(dirname "$APKSIGNER")/aapt2"
-          if [[ -x "$AAPT2" ]]; then
-            BADGING=$("$AAPT2" dump badging "$APK_PATH" | head -n 1)
-            echo "APK badging: $BADGING"
-            if [[ "$BADGING" != *"name='${{ steps.meta.outputs.app_id }}'"* ]] || \
-               [[ "$BADGING" != *"versionCode='${{ steps.meta.outputs.version_code }}'"* ]] || \
-               [[ "$BADGING" != *"versionName='${{ steps.meta.outputs.version_name }}'"* ]]; then
-              echo "ERROR: APK metadata does not match app/build.gradle.kts!"
-              exit 1
-            fi
+          if [[ ! -x "$AAPT2" ]]; then
+            echo "::error::aapt2 not found."
+            exit 1
+          fi
+
+          BADGING=$("$AAPT2" dump badging "$APK_PATH")
+          PACKAGE_LINE=$(printf '%s\n' "$BADGING" | grep -m 1 '^package: ' || true)
+
+          ACTUAL_PACKAGE=$(printf '%s\n' "$PACKAGE_LINE" | sed -n "s/.*name='\([^']*\)'.*/\1/p")
+          ACTUAL_VERSION_CODE=$(printf '%s\n' "$PACKAGE_LINE" | sed -n "s/.*versionCode='\([^']*\)'.*/\1/p")
+          ACTUAL_VERSION_NAME=$(printf '%s\n' "$PACKAGE_LINE" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
+
+          echo "Package: $ACTUAL_PACKAGE"
+          echo "Version Code: $ACTUAL_VERSION_CODE"
+          echo "Version Name: $ACTUAL_VERSION_NAME"
+
+          if [[ "$ACTUAL_PACKAGE" != "${{ steps.meta.outputs.app_id }}" ]] || \
+             [[ "$ACTUAL_VERSION_CODE" != "${{ steps.meta.outputs.version_code }}" ]] || \
+             [[ "$ACTUAL_VERSION_NAME" != "${{ steps.meta.outputs.version_name }}" ]]; then
+            echo "::error::APK metadata does not match app/build.gradle.kts!"
+            exit 1
           fi
 
           cp "$APK_PATH" "${RUNNER_TEMP}/${{ steps.meta.outputs.asset_name }}"
+
+          echo "SUCCESS: APK signature and package metadata verified."
+
 
       - name: Clean up temporary keystore
         if: always()
