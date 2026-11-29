@@ -210,7 +210,7 @@ jobs:
           BADGING=$("$AAPT2" dump badging "$APK_PATH")
           PACKAGE_LINE=$(printf '%s\n' "$BADGING" | grep -m 1 '^package: ' || true)
 
-          ACTUAL_PACKAGE=$(printf '%s\n' "$PACKAGE_LINE" | sed -n "s/.*name='\([^']*\)'.*/\1/p")
+          ACTUAL_PACKAGE=$(printf '%s\n' "$PACKAGE_LINE" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
           ACTUAL_VERSION_CODE=$(printf '%s\n' "$PACKAGE_LINE" | sed -n "s/.*versionCode='\([^']*\)'.*/\1/p")
           ACTUAL_VERSION_NAME=$(printf '%s\n' "$PACKAGE_LINE" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
 
